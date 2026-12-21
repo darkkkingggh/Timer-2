@@ -25,7 +25,6 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '21'
-          cache: 'gradle'
 
       - name: Install dependencies and build web app
         run: |
@@ -36,7 +35,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7
           if [ ! -f capacitor.config.json ] && [ ! -f capacitor.config.ts ]; then
-            printf '{\n  "appId": "com.synapse.neet2027",\n  "appName": "Synapse",\n  "webDir": "dist"\n}\n' > capacitor.config.json
+            printf '{\n  "appId": "com.synapse.neet2027",\n  "appName": "Synapse",\n  "webDir": "dist",\n  "server": {\n    "androidScheme": "https"\n  }\n}\n' > capacitor.config.json
           fi
           if [ ! -d android ]; then
             npx cap add android
@@ -44,10 +43,14 @@ jobs:
           npx cap sync android
 
       - name: Build Debug APK
-        working-directory: ./android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
