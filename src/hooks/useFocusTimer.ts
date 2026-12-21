@@ -1,11 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { StudySubject } from '../data/neetData';
-import { calculateStudySessionXp, type TimerSettings } from '../utils/neetLogic';
+import { type TimerSettings } from '../utils/neetLogic';
 import { focusAudio } from '../utils/focusAudio';
-import {
-  buildTimerNotificationContent,
-  LIVE_TIMER_NOTIFICATION_TAG,
-} from '../utils/timerNotification';
 import {
   ACTIVE_TIMER_STORAGE_KEY,
   advanceToNextMode,
@@ -31,8 +27,6 @@ interface DocumentPictureInPictureLike {
   requestWindow: (opts: { width: number; height: number }) => Promise<DocumentPiPWindowLike>;
 }
 
-const ALERT_PREF_KEY = 'neetOS_live_alerts_v1';
-
 function loadSavedTimer(settings: TimerSettings): PersistedTimerState {
   try {
     const raw = localStorage.getItem(ACTIVE_TIMER_STORAGE_KEY);
@@ -53,50 +47,13 @@ function loadSavedTimer(settings: TimerSettings): PersistedTimerState {
   return createIdleTimerState(settings);
 }
 
-function postToSw(message: Record<string, unknown>) {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.ready
-    .then((reg) => {
-      const target = reg.active || navigator.serviceWorker.controller;
-      if (target) target.postMessage(message);
-    })
-    .catch(() => {
-      // ignore in restricted environments
-    });
-}
-
-function showFallbackLiveNotification(timer: PersistedTimerState) {
-  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-  try {
-    const { title, body } = buildTimerNotificationContent(timer);
-    new Notification(title, {
-      body,
-      tag: LIVE_TIMER_NOTIFICATION_TAG,
-      silent: true,
-      icon: '/pwa-192x192.png',
-    });
-  } catch {
-    // ignore if Notification constructor is blocked
-  }
-}
-
 export function useFocusTimer(
   settings: TimerSettings,
   onLogSession: (durationMinutes: number, subject: StudySubject, type: 'study' | 'break') => void,
   onNotify: (msg: string, accent?: string) => void,
-  onOpenTimerView?: () => void,
   accentHex: string = '#7C6CFF'
 ) {
   const [timer, setTimer] = useState<PersistedTimerState>(() => loadSavedTimer(settings));
-  const [alertsEnabled, setAlertsEnabled] = useState<boolean>(() => {
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
-    try {
-      const stored = localStorage.getItem(ALERT_PREF_KEY);
-      return stored === null ? true : stored === '1';
-    } catch {
-      return true;
-    }
-  });
   const [wakeLockEnabled, setWakeLockEnabled] = useState<boolean>(false);
   const [floatingOpen, setFloatingOpen] = useState<boolean>(false);
 
@@ -107,88 +64,20 @@ export function useFocusTimer(
   const pipWindowRef = useRef<DocumentPiPWindowLike | null>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const alertsRef = useRef(alertsEnabled);
-  alertsRef.current = alertsEnabled;
   const timerRef = useRef(timer);
   timerRef.current = timer;
-  const lastNotifPushRef = useRef<number>(0);
-  const lastNotifKeyRef = useRef<string>('');
   const accentRef = useRef(accentHex);
   accentRef.current = accentHex;
-  const onOpenTimerRef = useRef(onOpenTimerView);
-  onOpenTimerRef.current = onOpenTimerView;
-
-  const syncLiveNotification = useCallback((next: PersistedTimerState, force = false) => {
-    if (!alertsRef.current) return;
-    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
-
-    const active = next.running || next.secondsLeft < next.totalSeconds;
-    if (!active) {
-      postToSw({ type: 'TIMER_STOP' });
-      lastNotifKeyRef.current = '';
-      return;
-    }
-
-    const now = Date.now();
-    const stateKey = `${next.running}-${next.mode}-${next.subject}-${next.targetEndMs ?? next.secondsLeft}`;
-    const hidden = typeof document !== 'undefined' && document.hidden;
-    const minIntervalMs = hidden ? 5000 : 15000;
-
-    if (!force && stateKey === lastNotifKeyRef.current && now - lastNotifPushRef.current < minIntervalMs) {
-      return;
-    }
-    lastNotifPushRef.current = now;
-    lastNotifKeyRef.current = stateKey;
-
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      postToSw({
-        type: 'TIMER_SYNC',
-        payload: next,
-        showNow: force || hidden,
-      });
-    } else if (force || hidden) {
-      showFallbackLiveNotification(next);
-    }
-  }, []);
 
   const fireCompletionFeedback = useCallback(
     (completed: { durationMinutes: number; subject: StudySubject; mode: 'study' | 'break' }) => {
       focusAudio.playCompletionChime();
       onLogSession(completed.durationMinutes, completed.subject, completed.mode);
-
-      const title =
-        completed.mode === 'study'
-          ? `${completed.subject} Study Block Complete`
-          : 'Recovery Break Complete';
-      const xp = completed.mode === 'study' ? calculateStudySessionXp(completed.durationMinutes) : 0;
-      const body =
-        completed.mode === 'study'
-          ? `${completed.durationMinutes} min logged (+${xp} XP). Time for a break!`
-          : 'Ready to jump back into your next NEET focus block.';
-
-      if (alertsRef.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-          postToSw({
-            type: 'TIMER_COMPLETE',
-            payload: {
-              mode: completed.mode,
-              subject: completed.subject,
-              totalSeconds: completed.durationMinutes * 60,
-            },
-          });
-        } else {
-          try {
-            new Notification(title, { body, icon: '/pwa-192x192.png' });
-          } catch {
-            // ignore if Notification constructor blocked
-          }
-        }
-      }
     },
     [onLogSession]
   );
 
-  // Reconcile immediately on mount in case a session finished while tab was closed
+  // Reconcile immediately on mount in case a session finished while app was closed
   useEffect(() => {
     setTimer((prev) => {
       const { next, completedSession } = reconcileTimerState(prev, settingsRef.current, Date.now());
@@ -235,7 +124,7 @@ export function useFocusTimer(
     });
   }, [settings.study, settings.break]);
 
-  // Keep browser tab title & lock-screen media session countdown synced
+  // Keep browser tab title & lock-screen media session metadata synced
   useEffect(() => {
     const isActive = timer.running || timer.secondsLeft < timer.totalSeconds;
     if (timer.running) {
@@ -263,7 +152,7 @@ export function useFocusTimer(
     };
   }, [timer.running, timer.secondsLeft, timer.totalSeconds, timer.mode, timer.subject]);
 
-  // Live wall-clock ticker + instant catch-up on visibilitychange + background live notifications
+  // Live wall-clock ticker + instant catch-up when returning to the app
   useEffect(() => {
     if (!timer.running) return;
 
@@ -272,8 +161,6 @@ export function useFocusTimer(
         const { next, completedSession } = reconcileTimerState(prev, settingsRef.current, Date.now());
         if (completedSession) {
           window.setTimeout(() => fireCompletionFeedback(completedSession), 0);
-        } else {
-          syncLiveNotification(next, false);
         }
         return next;
       });
@@ -281,9 +168,7 @@ export function useFocusTimer(
 
     const intervalId = window.setInterval(tick, 500);
     const onVisibility = () => {
-      if (document.hidden) {
-        syncLiveNotification(timerRef.current, true);
-      } else {
+      if (!document.hidden) {
         tick();
       }
     };
@@ -293,7 +178,7 @@ export function useFocusTimer(
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [timer.running, fireCompletionFeedback, syncLiveNotification]);
+  }, [timer.running, fireCompletionFeedback]);
 
   // Update floating Document Picture-in-Picture widget whenever timer or accent updates
   useEffect(() => {
@@ -364,55 +249,31 @@ export function useFocusTimer(
   // ── Controls ──────────────────────────────────────────────────────
   const togglePlay = useCallback(() => {
     setTimer((prev) => {
-      let next: PersistedTimerState;
       if (prev.running) {
         const remaining = prev.targetEndMs
           ? Math.max(0, Math.ceil((prev.targetEndMs - Date.now()) / 1000))
           : prev.secondsLeft;
-        next = { ...prev, running: false, secondsLeft: remaining, targetEndMs: null };
-      } else {
-        next = {
-          ...prev,
-          running: true,
-          targetEndMs: Date.now() + prev.secondsLeft * 1000,
-        };
+        return { ...prev, running: false, secondsLeft: remaining, targetEndMs: null };
       }
-      window.setTimeout(() => syncLiveNotification(next, true), 0);
-      return next;
+      return {
+        ...prev,
+        running: true,
+        targetEndMs: Date.now() + prev.secondsLeft * 1000,
+      };
     });
-  }, [syncLiveNotification]);
-
-  // Listen for Service Worker notification action button clicks
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-    const onMessage = (event: MessageEvent) => {
-      const type = event.data?.type;
-      if (type === 'NOTIFICATION_TOGGLE_TIMER') {
-        togglePlay();
-      } else if (type === 'NOTIFICATION_OPEN_TIMER') {
-        onOpenTimerRef.current?.();
-      }
-    };
-    navigator.serviceWorker.addEventListener('message', onMessage);
-    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
-  }, [togglePlay]);
+  }, []);
 
   const resetTimer = useCallback(() => {
     setTimer((prev) => {
       const nextSec =
         Math.max(1, prev.mode === 'study' ? settingsRef.current.study : settingsRef.current.break) * 60;
-      const next: PersistedTimerState = {
+      return {
         ...prev,
         running: false,
         totalSeconds: nextSec,
         secondsLeft: nextSec,
         targetEndMs: null,
       };
-      window.setTimeout(() => {
-        postToSw({ type: 'TIMER_STOP' });
-        lastNotifKeyRef.current = '';
-      }, 0);
-      return next;
     });
   }, []);
 
@@ -423,76 +284,13 @@ export function useFocusTimer(
       if (elapsedMin >= 1) {
         window.setTimeout(() => onLogSession(elapsedMin, prev.subject, prev.mode), 0);
       }
-      const next = advanceToNextMode(prev, settingsRef.current);
-      window.setTimeout(() => {
-        postToSw({ type: 'TIMER_STOP' });
-        lastNotifKeyRef.current = '';
-      }, 0);
-      return next;
+      return advanceToNextMode(prev, settingsRef.current);
     });
   }, [onLogSession]);
 
-  const setSubject = useCallback(
-    (subject: StudySubject) => {
-      setTimer((prev) => {
-        const next = { ...prev, subject };
-        if (next.running) {
-          window.setTimeout(() => syncLiveNotification(next, true), 0);
-        }
-        return next;
-      });
-    },
-    [syncLiveNotification]
-  );
-
-  const toggleAlerts = useCallback(async () => {
-    if (typeof Notification === 'undefined') {
-      onNotify('Live notifications are not supported on this device');
-      return;
-    }
-    if (alertsEnabled) {
-      setAlertsEnabled(false);
-      try {
-        localStorage.setItem(ALERT_PREF_KEY, '0');
-      } catch {
-        // ignore
-      }
-      postToSw({ type: 'TIMER_STOP' });
-      onNotify('Live timer notifications turned off');
-      return;
-    }
-
-    const enableNow = () => {
-      setAlertsEnabled(true);
-      alertsRef.current = true;
-      try {
-        localStorage.setItem(ALERT_PREF_KEY, '1');
-      } catch {
-        // ignore
-      }
-      syncLiveNotification(timerRef.current, true);
-      onNotify('Live countdown notification enabled');
-    };
-
-    if (Notification.permission === 'granted') {
-      enableNow();
-      return;
-    }
-    if (Notification.permission === 'denied') {
-      onNotify('Allow notifications in browser settings to see live countdown');
-      return;
-    }
-    try {
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        enableNow();
-      } else {
-        onNotify('Notification permission declined');
-      }
-    } catch {
-      onNotify('Could not request notification permission');
-    }
-  }, [alertsEnabled, onNotify, syncLiveNotification]);
+  const setSubject = useCallback((subject: StudySubject) => {
+    setTimer((prev) => ({ ...prev, subject }));
+  }, []);
 
   const toggleWakeLock = useCallback(() => {
     const supported = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -579,7 +377,6 @@ export function useFocusTimer(
   return {
     timer,
     isInProgress,
-    alertsEnabled,
     wakeLockEnabled,
     floatingSupported,
     floatingOpen,
@@ -587,7 +384,6 @@ export function useFocusTimer(
     resetTimer,
     skipTimer,
     setSubject,
-    toggleAlerts,
     toggleWakeLock,
     toggleFloatingTimer,
   };

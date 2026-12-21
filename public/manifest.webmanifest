@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Synapse — NEET 2027",
   "short_name": "Synapse",
-  "description": "All-in-one NEET 2027 study workspace with background focus timer, live countdown notifications, syllabus trackers, test logs, analytics, and XP rewards.",
+  "description": "All-in-one NEET 2027 study workspace with focus timer, syllabus trackers, mock test logs, analytics, and XP rewards.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

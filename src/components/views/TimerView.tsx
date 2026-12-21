@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Bell,
-  BellOff,
   FastForward,
   Headphones,
   Lock,
@@ -22,12 +20,19 @@ import {
 } from '../../data/neetData';
 import { focusAudio, SOUNDSCAPES, type SoundscapeId } from '../../utils/focusAudio';
 import { calculateStudySessionXp, type TimerSettings } from '../../utils/neetLogic';
-import { formatEndClock } from '../../utils/timerNotification';
 import type { PersistedTimerState } from '../../utils/timerState';
+
+function formatEndClock(targetEndMs: number | null): string {
+  if (!targetEndMs || !Number.isFinite(targetEndMs)) return '';
+  try {
+    return new Date(targetEndMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
 
 interface TimerViewProps {
   timer: PersistedTimerState;
-  alertsEnabled: boolean;
   wakeLockEnabled: boolean;
   floatingSupported: boolean;
   floatingOpen: boolean;
@@ -38,7 +43,6 @@ interface TimerViewProps {
   onResetTimer: () => void;
   onSkipTimer: () => void;
   onSelectSubject: (subject: StudySubject) => void;
-  onToggleAlerts: () => void;
   onToggleWakeLock: () => void;
   onToggleFloatingTimer: () => void;
   onUpdateSettings: (s: TimerSettings) => void;
@@ -52,7 +56,6 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function TimerView({
   timer,
-  alertsEnabled,
   wakeLockEnabled,
   floatingSupported,
   floatingOpen,
@@ -63,7 +66,6 @@ export function TimerView({
   onResetTimer,
   onSkipTimer,
   onSelectSubject,
-  onToggleAlerts,
   onToggleWakeLock,
   onToggleFloatingTimer,
   onUpdateSettings,
@@ -135,23 +137,6 @@ export function TimerView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleAlerts}
-            aria-pressed={alertsEnabled}
-            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-              alertsEnabled
-                ? 'bg-white/10 border-white/25 text-white'
-                : 'border-white/10 text-white/65 hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            {alertsEnabled ? (
-              <Bell className="w-3.5 h-3.5" style={{ color: activeTheme.accent }} />
-            ) : (
-              <BellOff className="w-3.5 h-3.5" />
-            )}
-            {alertsEnabled ? 'Live Alert On' : 'Live Alert'}
-          </button>
 
           <button
             type="button"
@@ -312,12 +297,8 @@ export function TimerView({
 
           <p className="text-xs text-white/45 text-center max-w-xs leading-relaxed">
             {timer.running && timer.targetEndMs
-              ? `Ends at ${formatEndClock(timer.targetEndMs)} · ${
-                  alertsEnabled
-                    ? 'Live countdown notification active in background'
-                    : 'Enable Live Alert to see time left in notification shade'
-                }`
-              : 'Enable Live Alert for background countdown notifications or Float Timer to pin on top'}
+              ? `Ends at ${formatEndClock(timer.targetEndMs)} · Keeps running if you switch apps or reload`
+              : 'Timer saves your end time automatically so it stays accurate even if you close the app'}
           </p>
         </div>
 

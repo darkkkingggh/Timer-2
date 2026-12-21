@@ -80,7 +80,6 @@ function NeetPrepOsShell() {
     ws.state.timerSettings,
     ws.logStudySession,
     ws.notify,
-    () => setView('timer'),
     ws.activeTheme.accent
   );
 
@@ -495,7 +494,6 @@ function NeetPrepOsShell() {
           {view === 'timer' && (
             <TimerView
               timer={focusTimer.timer}
-              alertsEnabled={focusTimer.alertsEnabled}
               wakeLockEnabled={focusTimer.wakeLockEnabled}
               floatingSupported={focusTimer.floatingSupported}
               floatingOpen={focusTimer.floatingOpen}
@@ -506,7 +504,6 @@ function NeetPrepOsShell() {
               onResetTimer={focusTimer.resetTimer}
               onSkipTimer={focusTimer.skipTimer}
               onSelectSubject={focusTimer.setSubject}
-              onToggleAlerts={focusTimer.toggleAlerts}
               onToggleWakeLock={focusTimer.toggleWakeLock}
               onToggleFloatingTimer={focusTimer.toggleFloatingTimer}
               onUpdateSettings={ws.updateTimerSettings}
