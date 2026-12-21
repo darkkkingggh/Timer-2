@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --accent: #7C6CFF;
+  --accent-rgb: 124, 108, 255;
+  --accent-secondary: #A78BFA;
+  --surface-canvas: #08090F;
+  --surface-card: #0F111A;
+  --surface-elevated: #151824;
+  --surface-border: rgba(255, 255, 255, 0.08);
+  --surface-border-strong: rgba(255, 255, 255, 0.14);
+  --text-primary: #ECEBF4;
+  --text-secondary: rgba(236, 235, 244, 0.64);
+  --text-muted: rgba(236, 235, 244, 0.42);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    text-wrap: balance;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Smooth dynamic color transition utility */
+.accent-transition {
+  transition-property: color, background-color, border-color, stroke, fill, box-shadow;
+  transition-duration: 600ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.accent-text {
+  color: var(--accent);
+}
+
+.accent-bg {
+  background-color: var(--accent);
+}
+
+.accent-soft-bg {
+  background-color: rgba(var(--accent-rgb), 0.12);
+}
+
+.accent-border {
+  border-color: rgba(var(--accent-rgb), 0.32);
+}
+
+.arena-surface {
+  background-color: rgba(15, 17, 26, 0.86);
+  border: 1px solid var(--surface-border);
+  backdrop-filter: blur(16px);
+}
+
+.arena-surface-hover:hover {
+  border-color: rgba(var(--accent-rgb), 0.28);
+}
+
+/* Soundscape animated visualizer bars */
+@keyframes soundBar {
+  0% {
+    transform: scaleY(0.22);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+.sound-bar {
+  transform-origin: bottom;
+  animation: soundBar 0.9s ease-in-out infinite alternate;
+}
+
+.sound-bar.paused {
+  animation-play-state: paused;
+  transform: scaleY(0.28);
+}
+
+/* Clean scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(var(--accent-rgb), 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--accent-rgb), 0.45);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accent-transition {
+    transition-duration: 0ms;
+  }
+  .sound-bar {
+    animation: none;
+  }
+}

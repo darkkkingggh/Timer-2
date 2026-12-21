@@ -1,0 +1,247 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Primary per-user NEET Prep OS profile, settings, XP, streak, progress maps, and shop inventory.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "xp": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "streakFreezes": {
+          "type": "number"
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "lastLoginDate": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "themeId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "autoCycleTheme": {
+          "type": "boolean"
+        },
+        "equippedTitle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "equippedBadges": {
+          "type": "array"
+        },
+        "purchased": {
+          "type": "array"
+        },
+        "timerSettings": {
+          "type": "object"
+        },
+        "classDone": {
+          "type": "object"
+        },
+        "bookProgress": {
+          "type": "object"
+        },
+        "chapterRevisedAt": {
+          "type": "object"
+        },
+        "xpAwardedKeys": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "xp",
+        "streak",
+        "streakFreezes",
+        "lastStudyDate",
+        "lastLoginDate",
+        "themeId",
+        "autoCycleTheme",
+        "equippedTitle",
+        "equippedBadges",
+        "purchased",
+        "timerSettings",
+        "classDone",
+        "bookProgress",
+        "chapterRevisedAt",
+        "xpAwardedKeys",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudySession": {
+      "title": "StudySession",
+      "description": "An individual timed or manually logged study/break session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Physics", "Chemistry", "Botany", "Zoology", "Mixed"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["study", "break"]
+        },
+        "xpEarned": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "date", "duration", "subject", "type", "xpEarned", "createdAt"]
+    },
+    "TrackerItem": {
+      "title": "TrackerItem",
+      "description": "A backlog item or weak topic tracked by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["backlog", "weak"]
+        },
+        "subject": {
+          "type": "string",
+          "enum": ["Physics", "Chemistry", "Botany", "Zoology"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "kind", "subject", "text", "priority", "createdAt"]
+    },
+    "TestRecord": {
+      "title": "TestRecord",
+      "description": "A scheduled or custom NEET mock test score record.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "testType": {
+          "type": "string",
+          "enum": ["Part Test", "RBT", "AITS", "Full Test", "Custom"]
+        },
+        "phy": {
+          "type": "number"
+        },
+        "chem": {
+          "type": "number"
+        },
+        "bot": {
+          "type": "number"
+        },
+        "zoo": {
+          "type": "number"
+        },
+        "scored": {
+          "type": "boolean"
+        },
+        "isCustom": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "date",
+        "testType",
+        "phy",
+        "chem",
+        "bot",
+        "zoo",
+        "scored",
+        "isCustom",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private user workspace document storing XP, streak, progress maps, shop inventory, and preferences."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StudySession" },
+      "description": "User's logged study and break sessions."
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/TrackerItem" },
+      "description": "User's backlog items and weak area topics."
+    },
+    "/users/{userId}/tests/{testId}": {
+      "schema": { "$ref": "#/entities/TestRecord" },
+      "description": "User's NEET mock test scores and custom tests."
+    }
+  }
+}

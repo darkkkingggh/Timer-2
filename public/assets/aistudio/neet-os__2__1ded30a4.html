@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEET Prep OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --accent: #7C6CFF;
+  --accent-rgb: 124,108,255;
+  --accent2: #B06CFF;
+  --bg: #0A090F;
+  --bg2: #111019;
+  --bg3: #18162A;
+  --panel: rgba(255,255,255,0.04);
+  --panel-border: rgba(255,255,255,0.08);
+  --text: #EAE8F5;
+  --dim: rgba(234,232,245,0.45);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 18px;
+  --taskbar-h: 48px;
+  --sidebar-w: 220px;
+}
+
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── ANIMATED WALLPAPER ──────────────────────────── */
+#wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+#wallpaper::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 30%, rgba(var(--accent-rgb),.12) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 60% at 80% 70%, rgba(var(--accent-rgb),.08) 0%, transparent 70%);
+  transition: all 3s ease;
+}
+#wallpaper canvas {
+  position: absolute;
+  inset: 0;
+  opacity: .35;
+}
+
+/* ── OS SHELL ────────────────────────────────────── */
+#os-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ── TASKBAR ─────────────────────────────────────── */
+#taskbar {
+  height: var(--taskbar-h);
+  background: rgba(10,9,15,0.85);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+  flex-shrink: 0;
+  z-index: 100;
+}
+#taskbar .os-logo {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
+  letter-spacing: 1px;
+  white-space: nowrap;
+  transition: color 3s;
+}
+#taskbar-apps {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#taskbar-apps::-webkit-scrollbar { display: none; }
+.tb-app {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  white-space: nowrap;
+  transition: all .15s;
+  position: relative;
+}
+.tb-app:hover { background: var(--panel); color: var(--text); }
+.tb-app.active {
+  background: rgba(var(--accent-rgb),.15);
+  color: var(--accent);
+  transition: background 3s, color 3s;
+}
+.tb-app.active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 20%;
+  width: 60%;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: background 3s;
+}
+.tb-badge {
+  min-width: 16px;
+  height: 16px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+#taskbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+#tb-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+#theme-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: background 3s;
+  box-shadow: 0 0 8px rgba(var(--accent-rgb),.6);
+}
+
+/* ── WORKSPACE ───────────────────────────────────── */
+#workspace {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── SIDEBAR ─────────────────────────────────────── */
+#sidebar {
+  width: var(--sidebar-w);
+  background: rgba(10,9,15,0.7);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px;
+  gap: 2px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#sidebar::-webkit-scrollbar { display: none; }
+.sidebar-section-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  padding: 10px 10px 4px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--dim);
+  width: 100%;
+  text-align: left;
+  transition: all .15s;
+  position: relative;
+}
+.nav-item i { width: 16px; text-align: center; font-size: 13px; }
+.nav-item:hover { background: var(--panel); color: var(--text); }
+.nav-item.active {
+  background: rgba(var(--accent-rgb),.14);
+  color: var(--accent);
+  font-weight: 600;
+  transition: background 3s, color 3s;
+}
+.nav-item.active i { transition: color 3s; }
+.nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+
+/* XP Widget in sidebar */
+#sidebar-xp {
+  margin-top: auto;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+}
+.xp-level-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.xp-level-row .lvl { color: var(--accent); font-weight: 700; font-family: 'JetBrains Mono', monospace; transition: color 3s; }
+.xp-bar-outer { height: 5px; background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden; }
+.xp-bar-inner { height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s ease, background 3s; }
+.xp-streak { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--dim); }
+.xp-streak i { color: var(--accent); transition: color 3s; }
+
+/* ── MAIN CONTENT ────────────────────────────────── */
+#main-content {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+.view {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--accent-rgb),.3) transparent;
+  display: none;
+}
+.view.active { display: block; }
+.view::-webkit-scrollbar { width: 6px; }
+.view::-webkit-scrollbar-thumb { background: rgba(var(--accent-rgb),.3); border-radius: 3px; }
+
+/* ── COMMON COMPONENTS ───────────────────────────── */
+.view-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.view-title i { color: var(--accent); transition: color 3s; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 12px;
+  transition: border-color .2s;
+}
+.card:hover { border-color: rgba(var(--accent-rgb),.2); }
+
+.section-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  margin: 18px 0 8px;
+}
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
+
+.stat-card { text-align: center; padding: 20px 12px; }
+.stat-card .val { font-size: 28px; font-weight: 900; color: var(--accent); font-family: 'JetBrains Mono', monospace; transition: color 3s; }
+.stat-card .lbl { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .8px; margin-top: 4px; }
+
+.chart-box { position: relative; height: 180px; margin: 8px 0; }
+.chart-box-tall { height: 220px; }
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--dim); font-size: 13px; }
+.empty-state i { font-size: 32px; margin-bottom: 12px; display: block; opacity: .25; }
+
+/* Accent-colored chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+/* Inputs & selects */
+input[type=text], input[type=number], select {
+  background: rgba(255,255,255,.06);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  outline: none;
+  transition: border-color .2s;
+}
+input[type=text]:focus, input[type=number]:focus, select:focus {
+  border-color: rgba(var(--accent-rgb),.5);
+}
+select option { background: var(--bg2); }
+
+.btn-accent {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: transform .15s, opacity .2s, background 3s;
+}
+.btn-accent:hover { opacity: .9; }
+.btn-accent:active { transform: scale(.95); }
+
+.btn-ghost {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: background .15s;
+}
+.btn-ghost:hover { background: rgba(255,255,255,.08); }
+
+/* Delete button */
+.del-btn {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: rgba(255,59,48,.15);
+  border: none;
+  color: #FF3B30;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: transform .15s, background .15s;
+}
+.del-btn:hover { background: rgba(255,59,48,.28); }
+.del-btn:active { transform: scale(.85); }
+
+/* ── HOME VIEW ───────────────────────────────────── */
+#view-home .greeting { font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+#view-home .greeting-sub { font-size: 13px; color: var(--dim); margin-bottom: 20px; }
+#view-home .thought-card {
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(234,232,245,.75);
+  font-style: italic;
+  border-left: 3px solid var(--accent);
+  padding: 12px 16px;
+  background: var(--panel);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin-bottom: 20px;
+  transition: border-color 3s;
+}
+
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.app-tile {
+  aspect-ratio: 1;
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform .15s, border-color .2s, box-shadow .2s;
+  position: relative;
+  overflow: hidden;
+}
+.app-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background .15s;
+}
+.app-tile:hover::before { background: rgba(255,255,255,.06); }
+.app-tile:active { transform: scale(.93); }
+.app-tile i { font-size: 24px; color: #fff; }
+.app-tile .app-tile-name { font-size: 10px; font-weight: 600; color: rgba(255,255,255,.8); text-align: center; }
+.app-tile .app-tile-badge {
+  position: absolute;
+  top: 6px; right: 6px;
+  min-width: 18px; height: 18px;
+  background: #FF3B30;
+  color: #fff;
+  font-size: 9px; font-weight: 700;
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 4px;
+}
+
+/* ── TIMER VIEW ──────────────────────────────────── */
+.timer-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.timer-ring-area { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.timer-ring-wrap { position: relative; width: 200px; height: 200px; }
+.timer-ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: rgba(255,255,255,.06); stroke-width: 8; }
+.ring-fg { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear, stroke 3s; }
+.timer-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.timer-time { font-size: 42px; font-weight: 300; font-family: 'JetBrains Mono', monospace; letter-spacing: 2px; }
+.timer-mode-lbl { font-size: 10px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; transition: color 3s; margin-top: 2px; }
+.timer-xp-lbl { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+.timer-controls { display: flex; gap: 10px; align-items: center; }
+.btn-timer-ctrl {
+  border: none; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform .15s;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+}
+.btn-timer-ctrl:active { transform: scale(.88); }
+.btn-play-main {
+  width: 60px; height: 60px; font-size: 20px;
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(var(--accent-rgb),.35);
+  transition: transform .15s, background 3s, box-shadow 3s;
+}
+.btn-sm-ctrl { width: 42px; height: 42px; font-size: 15px; }
+
+/* Lofi */
+.lofi-vis { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
+.lofi-bar { width: 3px; background: var(--accent); border-radius: 2px; transition: background 3s; animation: lofiBar 1.2s ease-in-out infinite alternate; }
+.lofi-bar:nth-child(1){height:30%;animation-delay:0s}.lofi-bar:nth-child(2){height:60%;animation-delay:.15s}.lofi-bar:nth-child(3){height:100%;animation-delay:.3s}.lofi-bar:nth-child(4){height:45%;animation-delay:.45s}.lofi-bar:nth-child(5){height:80%;animation-delay:.6s}.lofi-bar:nth-child(6){height:35%;animation-delay:.1s}.lofi-bar:nth-child(7){height:70%;animation-delay:.25s}.lofi-bar:nth-child(8){height:50%;animation-delay:.4s}.lofi-bar:nth-child(9){height:90%;animation-delay:.55s}.lofi-bar:nth-child(10){height:40%;animation-delay:.2s}
+.lofi-bar.paused { animation-play-state: paused; }
+@keyframes lofiBar { 0%{height:20%} 100%{height:100%} }
+
+.lofi-row { display: flex; align-items: center; gap: 12px; }
+.lofi-info { flex: 1; }
+.lofi-info .lofi-title { font-size: 13px; font-weight: 600; }
+.lofi-info .lofi-sub { font-size: 10px; color: var(--dim); }
+.vol-slider { width: 100%; margin-top: 8px; -webkit-appearance: none; appearance: none; height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; outline: none; cursor: pointer; }
+.vol-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); cursor: pointer; transition: background 3s; }
+
+.ts-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--panel-border); }
+.ts-row label { font-size: 12px; color: var(--dim); }
+.ts-row input { width: 64px; text-align: center; }
+
+/* ── CALENDAR VIEW ───────────────────────────────── */
+.cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.cal-nav { background: var(--panel); border: 1px solid var(--panel-border); color: var(--text); width: 32px; height: 32px; border-radius: var(--radius-sm); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; transition: background .15s; }
+.cal-nav:hover { background: rgba(var(--accent-rgb),.15); }
+.cal-month-label { font-size: 16px; font-weight: 700; }
+.cal-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+.cal-dn { font-size: 9px; color: var(--dim); text-align: center; padding: 4px 0; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.cal-day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--radius-sm); font-size: 12px; cursor: pointer; position: relative; transition: background .15s; }
+.cal-day:hover { background: var(--panel); }
+.cal-day.today { background: rgba(var(--accent-rgb),.2); color: var(--accent); font-weight: 700; }
+.cal-day.other-month { color: rgba(255,255,255,.15); }
+.cal-day.has-study::after { content: ''; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); transition: background 3s; }
+.cal-day.has-test::before { content: ''; position: absolute; top: 3px; width: 4px; height: 4px; border-radius: 50%; background: #FF6B6B; }
+.cal-popup { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--panel-border); border-radius: 7px; padding: 5px 9px; font-size: 10px; white-space: nowrap; z-index: 10; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.cal-day:hover .cal-popup { opacity: 1; }
+
+/* ── BOOKS VIEW ──────────────────────────────────── */
+.subj-tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.subj-tab { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--panel); border: 1px solid var(--panel-border); color: var(--dim); transition: all .15s; }
+.subj-tab.active { background: rgba(var(--accent-rgb),.15); border-color: rgba(var(--accent-rgb),.3); color: var(--accent); }
+.book-card { margin-bottom: 8px; overflow: hidden; }
+.book-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; cursor: pointer; transition: background .15s; }
+.book-header:hover { background: rgba(255,255,255,.02); }
+.book-left { display: flex; align-items: center; gap: 10px; }
+.book-left i { color: var(--accent); font-size: 13px; transition: color 3s; }
+.book-name { font-size: 13px; font-weight: 600; }
+.book-prog-text { font-size: 10px; color: var(--dim); margin-top: 1px; }
+.book-prog-bar { height: 3px; background: rgba(255,255,255,.06); border-radius: 2px; margin-top: 5px; width: 120px; overflow: hidden; }
+.book-prog-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s, background 3s; }
+.book-chapters { max-height: 0; overflow: hidden; transition: max-height .4s ease; }
+.book-chapters.open { max-height: 2000px; }
+.ch-item { display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 44px; font-size: 12px; border-top: 1px solid rgba(255,255,255,.03); }
+.ch-check { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--panel-border); cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .2s; }
+.ch-check.done { background: var(--accent); border-color: var(--accent); transition: background 3s, border-color 3s; }
+.ch-check.done::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: 9px; color: #fff; }
+
+/* ── CLASSES VIEW ────────────────────────────────── */
+.class-subj-card { margin-bottom: 12px; }
+.class-subj-header { display: flex; align-items: center; gap: 10px; padding: 0 0 8px; }
+.class-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.class-subj-name { font-size: 14px; font-weight: 700; }
+.class-ch-item { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--radius-sm); font-size: 12px; transition: background .15s; }
+.class-ch-item:hover { background: var(--panel); }
+.class-check { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--panel-border); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all .2s; flex-shrink: 0; }
+.class-check.done { background: var(--accent); border-color: var(--accent); transition: background 3s, border-color 3s; }
+.class-check.done::after { content: '\f00c'; font-family: 'Font Awesome 6 Free'; font-weight: 900; font-size: 9px; color: #fff; }
+
+/* ── TESTS VIEW ──────────────────────────────────── */
+.test-row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--radius-sm); margin-bottom: 5px; transition: background .15s; }
+.test-row:hover { background: var(--panel); }
+.test-date-badge { text-align: center; flex-shrink: 0; width: 40px; }
+.test-date-badge .td { font-size: 18px; font-weight: 900; color: var(--accent); font-family: 'JetBrains Mono', monospace; transition: color 3s; }
+.test-date-badge .tm { font-size: 9px; color: var(--dim); text-transform: uppercase; }
+.test-info { flex: 1; min-width: 0; }
+.test-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.test-type-lbl { font-size: 10px; color: var(--dim); }
+.test-score-btn { padding: 5px 12px; border-radius: var(--radius-sm); border: 1px solid var(--panel-border); background: var(--panel); color: var(--text); font-size: 11px; cursor: pointer; font-family: 'Inter', sans-serif; font-weight: 600; transition: all .2s; white-space: nowrap; }
+.test-score-btn.scored { background: rgba(var(--accent-rgb),.15); border-color: rgba(var(--accent-rgb),.3); color: var(--accent); }
+
+/* ── MODAL ───────────────────────────────────────── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); backdrop-filter: blur(8px); z-index: 500; display: none; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal-box { background: var(--bg2); border: 1px solid var(--panel-border); border-radius: var(--radius-lg); padding: 24px; width: 360px; max-width: 90vw; animation: modalPop .25s ease; }
+@keyframes modalPop { from { transform: scale(.92); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+.modal-box h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+.modal-box label { font-size: 11px; color: var(--dim); display: block; margin-bottom: 4px; margin-top: 10px; }
+.modal-box input { width: 100%; }
+.modal-btns { display: flex; gap: 8px; margin-top: 18px; }
+.modal-btns button { flex: 1; }
+
+/* ── ADD FORMS ───────────────────────────────────── */
+.add-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.add-row select { flex: 0 0 120px; }
+.add-row input { flex: 1; }
+.add-row .btn-accent { flex-shrink: 0; padding: 9px 14px; }
+
+/* ── BACKLOGS / WEAK ─────────────────────────────── */
+.bl-item, .wk-item { display: flex; align-items: center; gap: 10px; }
+
+/* ── SHOP VIEW ───────────────────────────────────── */
+.shop-item { display: flex; align-items: center; gap: 12px; }
+.shop-icon { width: 44px; height: 44px; border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.shop-info { flex: 1; }
+.shop-item-name { font-size: 13px; font-weight: 600; }
+.shop-item-desc { font-size: 10px; color: var(--dim); }
+.shop-price { font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; transition: color 3s; }
+.shop-buy { padding: 6px 14px; border-radius: var(--radius-sm); background: var(--accent); border: none; color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; font-family: 'Inter', sans-serif; transition: transform .15s, background 3s; white-space: nowrap; }
+.shop-buy:active { transform: scale(.9); }
+.shop-buy:disabled { opacity: .35; cursor: default; }
+.shop-item.owned { opacity: .45; }
+
+/* ── TOAST ───────────────────────────────────────── */
+#toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: var(--bg3);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius);
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 500;
+  z-index: 600;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: all .3s ease;
+  pointer-events: none;
+  box-shadow: 0 8px 32px rgba(0,0,0,.5);
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+.xp-gain { color: var(--accent); font-weight: 700; transition: color 3s; }
+
+/* ── SCROLLBAR IN VIEW ───────────────────────────── */
+@media (max-width: 768px) {
+  #sidebar { width: 180px; }
+  .app-grid { grid-template-columns: repeat(3,1fr); }
+  .timer-layout { grid-template-columns: 1fr; }
+  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  :root { --sidebar-w: 0px; }
+  #sidebar { display: none; }
+  .app-grid { grid-template-columns: repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- Wallpaper -->
+<div id="wallpaper"><canvas id="wallpaperCanvas"></canvas></div>
+
+<!-- OS Shell -->
+<div id="os-shell">
+
+  <!-- Taskbar -->
+  <div id="taskbar">
+    <div class="os-logo">NEET::OS</div>
+    <div id="taskbar-apps">
+      <button class="tb-app active" data-view="view-home" onclick="switchView('view-home',this)">
+        <i class="fas fa-house"></i> Home
+      </button>
+      <button class="tb-app" data-view="view-timer" onclick="switchView('view-timer',this)">
+        <i class="fas fa-stopwatch"></i> Timer
+      </button>
+      <button class="tb-app" data-view="view-calendar" onclick="switchView('view-calendar',this)">
+        <i class="fas fa-calendar-days"></i> Calendar
+      </button>
+      <button class="tb-app" data-view="view-books" onclick="switchView('view-books',this)">
+        <i class="fas fa-book-open"></i> Books
+      </button>
+      <button class="tb-app" data-view="view-classes" onclick="switchView('view-classes',this)">
+        <i class="fas fa-clipboard-check"></i> Classes
+      </button>
+      <button class="tb-app" data-view="view-tests" onclick="switchView('view-tests',this)">
+        <i class="fas fa-bullseye"></i> Tests
+      </button>
+      <button class="tb-app" data-view="view-stats" onclick="switchView('view-stats',this)">
+        <i class="fas fa-chart-line"></i> Stats
+      </button>
+      <button class="tb-app" data-view="view-backlogs" onclick="switchView('view-backlogs',this)" id="tb-backlogs">
+        <i class="fas fa-list-check"></i> Backlogs
+      </button>
+      <button class="tb-app" data-view="view-weak" onclick="switchView('view-weak',this)" id="tb-weak">
+        <i class="fas fa-triangle-exclamation"></i> Weak Areas
+      </button>
+      <button class="tb-app" data-view="view-shop" onclick="switchView('view-shop',this)">
+        <i class="fas fa-store"></i> XP Shop
+      </button>
+    </div>
+    <div id="taskbar-right">
+      <div id="theme-indicator"></div>
+      <div id="tb-time">00:00</div>
+    </div>
+  </div>
+
+  <!-- Workspace -->
+  <div id="workspace">
+
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="sidebar-section-label">Navigation</div>
+      <button class="nav-item active" onclick="switchView('view-home',null,'nav-home')" id="nav-home"><i class="fas fa-house"></i> Home</button>
+      <button class="nav-item" onclick="switchView('view-timer',null,'nav-timer')" id="nav-timer"><i class="fas fa-stopwatch"></i> Focus Timer</button>
+      <button class="nav-item" onclick="switchView('view-calendar',null,'nav-calendar')" id="nav-calendar"><i class="fas fa-calendar-days"></i> Calendar</button>
+
+      <div class="sidebar-section-label">Study</div>
+      <button class="nav-item" onclick="switchView('view-books',null,'nav-books')" id="nav-books"><i class="fas fa-book-open"></i> Book Tracker</button>
+      <button class="nav-item" onclick="switchView('view-classes',null,'nav-classes')" id="nav-classes"><i class="fas fa-clipboard-check"></i> Classes</button>
+      <button class="nav-item" onclick="switchView('view-tests',null,'nav-tests')" id="nav-tests"><i class="fas fa-bullseye"></i> Tests</button>
+      <button class="nav-item" onclick="switchView('view-stats',null,'nav-stats')" id="nav-stats"><i class="fas fa-chart-line"></i> Statistics</button>
+
+      <div class="sidebar-section-label">Issues</div>
+      <button class="nav-item" onclick="switchView('view-backlogs',null,'nav-backlogs')" id="nav-backlogs"><i class="fas fa-list-check"></i> Backlogs</button>
+      <button class="nav-item" onclick="switchView('view-weak',null,'nav-weak')" id="nav-weak"><i class="fas fa-triangle-exclamation"></i> Weak Areas</button>
+
+      <div class="sidebar-section-label">Rewards</div>
+      <button class="nav-item" onclick="switchView('view-shop',null,'nav-shop')" id="nav-shop"><i class="fas fa-store"></i> XP Shop</button>
+
+      <!-- XP widget -->
+      <div id="sidebar-xp">
+        <div class="xp-level-row">
+          <span class="lvl" id="sxp-level">Level 1</span>
+          <span style="font-size:10px;color:var(--dim)" id="sxp-text">0/50 XP</span>
+        </div>
+        <div class="xp-bar-outer"><div class="xp-bar-inner" id="sxp-fill" style="width:0%"></div></div>
+        <div class="xp-streak"><i class="fas fa-fire"></i><span id="sxp-streak">0 day streak</span></div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <div id="main-content">
+
+      <!-- HOME VIEW -->
+      <div class="view active" id="view-home">
+        <div class="greeting" id="greeting">Good Morning</div>
+        <div class="greeting-sub" id="greetingSub">Let's crush it today</div>
+        <div class="thought-card" id="thoughtCard">"Loading..."</div>
+
+        <div class="grid-3" style="margin-bottom:20px">
+          <div class="card stat-card"><div class="val" id="qs-today">0h</div><div class="lbl">Today</div></div>
+          <div class="card stat-card"><div class="val" id="qs-streak">0</div><div class="lbl">Streak 🔥</div></div>
+          <div class="card stat-card"><div class="val" id="qs-total">0h</div><div class="lbl">Total Hours</div></div>
+        </div>
+
+        <div class="section-label">Apps</div>
+        <div class="app-grid" id="appGrid"></div>
+      </div>
+
+      <!-- TIMER VIEW -->
+      <div class="view" id="view-timer">
+        <div class="view-title"><i class="fas fa-stopwatch"></i> Focus Timer</div>
+        <div class="timer-layout">
+          <div class="timer-ring-area">
+            <div class="timer-ring-wrap">
+              <svg viewBox="0 0 200 200">
+                <circle class="ring-bg" cx="100" cy="100" r="90"/>
+                <circle class="ring-fg" id="timerRing" cx="100" cy="100" r="90" stroke-dasharray="565.49" stroke-dashoffset="0"/>
+              </svg>
+              <div class="timer-center">
+                <div class="timer-time" id="timerDisplay">90:00</div>
+                <div class="timer-mode-lbl" id="timerLabel">STUDY</div>
+                <div class="timer-xp-lbl" id="timerXp">+0 XP earned</div>
+              </div>
+            </div>
+            <div class="timer-controls">
+              <button class="btn-timer-ctrl btn-sm-ctrl" onclick="resetTimer()"><i class="fas fa-rotate-left"></i></button>
+              <button class="btn-timer-ctrl btn-play-main" id="btnPlay" onclick="toggleTimer()"><i class="fas fa-play" id="playIcon"></i></button>
+              <button class="btn-timer-ctrl btn-sm-ctrl" onclick="skipTimer()"><i class="fas fa-forward"></i></button>
+            </div>
+            <div style="font-size:11px;color:var(--dim)" id="timerSession">Session 1</div>
+          </div>
+
+          <div>
+            <!-- Lofi Card -->
+            <div class="card" style="margin-bottom:12px">
+              <div class="lofi-row">
+                <div class="lofi-vis" id="lofiVis"></div>
+                <div class="lofi-info">
+                  <div class="lofi-title" id="lofiName">Lofi Radio</div>
+                  <div class="lofi-sub">Chill beats to study to</div>
+                </div>
+                <button class="btn-accent" id="lofiBtn" onclick="toggleLofi()" style="width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px">
+                  <i class="fas fa-play" id="lofiIcon"></i>
+                </button>
+              </div>
+              <input type="range" class="vol-slider" id="volSlider" min="0" max="100" value="40" style="margin-top:10px">
+            </div>
+
+            <!-- Settings Card -->
+            <div class="card">
+              <div class="section-label" style="margin-top:0">Timer Settings</div>
+              <div class="ts-row"><label>Study Duration (min)</label><input type="number" id="setStudy" value="90" min="1" max="180" onchange="updateSettings()"></div>
+              <div class="ts-row"><label>Break Duration (min)</label><input type="number" id="setBreak" value="15" min="1" max="60" onchange="updateSettings()"></div>
+              <div class="ts-row"><label>Long Break (min)</label><input type="number" id="setLong" value="30" min="1" max="90" onchange="updateSettings()"></div>
+              <div class="ts-row" style="border-bottom:none"><label>Sessions before Long Break</label><input type="number" id="setSessions" value="4" min="1" max="10" onchange="updateSettings()"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CALENDAR VIEW -->
+      <div class="view" id="view-calendar">
+        <div class="view-title"><i class="fas fa-calendar-days"></i> Calendar</div>
+        <div class="card">
+          <div class="cal-header">
+            <button class="cal-nav" onclick="calNav(-1)"><i class="fas fa-chevron-left"></i></button>
+            <div class="cal-month-label" id="calTitle">June 2026</div>
+            <button class="cal-nav" onclick="calNav(1)"><i class="fas fa-chevron-right"></i></button>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+        </div>
+        <div class="section-label">Monthly Study Hours</div>
+        <div class="card"><div class="chart-box"><canvas id="calChart"></canvas></div></div>
+      </div>
+
+      <!-- BOOKS VIEW -->
+      <div class="view" id="view-books">
+        <div class="view-title"><i class="fas fa-book-open"></i> Book Tracker</div>
+        <div class="subj-tabs" id="bookTabs"></div>
+        <div id="bookContent"></div>
+      </div>
+
+      <!-- CLASSES VIEW -->
+      <div class="view" id="view-classes">
+        <div class="view-title"><i class="fas fa-clipboard-check"></i> Class Tracker</div>
+        <div class="card"><div class="chart-box chart-box-tall"><canvas id="classChart"></canvas></div></div>
+        <div id="classContent"></div>
+      </div>
+
+      <!-- TESTS VIEW -->
+      <div class="view" id="view-tests">
+        <div class="view-title"><i class="fas fa-bullseye"></i> Test Schedule</div>
+        <div id="testList"></div>
+        <div class="section-label">Performance Trend</div>
+        <div class="card"><div class="chart-box"><canvas id="testChart"></canvas></div></div>
+      </div>
+
+      <!-- STATS VIEW -->
+      <div class="view" id="view-stats">
+        <div class="view-title"><i class="fas fa-chart-line"></i> Statistics</div>
+        <div class="card stat-card" style="margin-bottom:16px">
+          <div class="val" id="statTotalH">0h</div>
+          <div class="lbl">Total Study Hours</div>
+        </div>
+        <div class="grid-3" style="margin-bottom:16px">
+          <div class="card stat-card"><div class="val" id="statAvg">0h</div><div class="lbl">Daily Avg</div></div>
+          <div class="card stat-card"><div class="val" id="statBest">0h</div><div class="lbl">Best Day</div></div>
+          <div class="card stat-card"><div class="val" id="statTests">0</div><div class="lbl">Tests Done</div></div>
+        </div>
+        <div class="section-label">Weekly Hours</div>
+        <div class="card"><div class="chart-box"><canvas id="weekChart"></canvas></div></div>
+        <div class="section-label">Subject Distribution</div>
+        <div class="card"><div class="chart-box"><canvas id="subjChart"></canvas></div></div>
+      </div>
+
+      <!-- BACKLOGS VIEW -->
+      <div class="view" id="view-backlogs">
+        <div class="view-title"><i class="fas fa-list-check"></i> Backlogs</div>
+        <div class="add-row">
+          <select id="blSubj"><option>Physics</option><option>Chemistry</option><option>Botany</option><option>Zoology</option></select>
+          <input type="text" id="blText" placeholder="What's pending?">
+          <button class="btn-accent" onclick="addBacklog()"><i class="fas fa-plus"></i></button>
+        </div>
+        <div id="backlogList"></div>
+      </div>
+
+      <!-- WEAK TOPICS VIEW -->
+      <div class="view" id="view-weak">
+        <div class="view-title"><i class="fas fa-triangle-exclamation"></i> Weak Areas</div>
+        <div class="add-row">
+          <select id="wkSubj"><option>Physics</option><option>Chemistry</option><option>Botany</option><option>Zoology</option></select>
+          <input type="text" id="wkText" placeholder="Which topic?">
+          <button class="btn-accent" onclick="addWeak()"><i class="fas fa-plus"></i></button>
+        </div>
+        <div id="weakList"></div>
+      </div>
+
+      <!-- SHOP VIEW -->
+      <div class="view" id="view-shop">
+        <div class="view-title"><i class="fas fa-store"></i> XP Shop</div>
+        <div class="card" style="text-align:center;padding:24px;margin-bottom:16px">
+          <div style="font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:1px">Your Balance</div>
+          <div style="font-size:36px;font-weight:900;color:var(--accent);margin-top:6px;font-family:'JetBrains Mono',monospace;transition:color 3s" id="shopXp">0 XP</div>
+        </div>
+        <div id="shopList"></div>
+      </div>
+
+    </div><!-- /main-content -->
+  </div><!-- /workspace -->
+</div><!-- /os-shell -->
+
+<!-- Score Modal -->
+<div class="modal-overlay" id="scoreModal">
+  <div class="modal-box">
+    <h3 id="modalTestName">Enter Scores</h3>
+    <label>Physics ( /180)</label><input type="number" id="scorePhy" min="0" max="180" placeholder="0">
+    <label>Chemistry ( /180)</label><input type="number" id="scoreChem" min="0" max="180" placeholder="0">
+    <label>Botany ( /180)</label><input type="number" id="scoreBot" min="0" max="180" placeholder="0">
+    <label>Zoology ( /180)</label><input type="number" id="scoreZoo" min="0" max="180" placeholder="0">
+    <div class="modal-btns">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-accent" onclick="saveScore()">Save Score</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ══ DATA ══════════════════════════════════════════ */
+const SUBJECTS={
+physics:{name:'Physics',color:'#FF6B6B',books:['Module','RACE','NCR','Extra Edge','Errorless','BM Sir'],
+chapters:['Mathematical Tools','Vectors','Units & Measurements','Motion in Straight Line','Motion in a Plane','Laws of Motion','Work Energy Power','Centre of Mass','Rotational Motion','Gravitation','Mechanical Props Solids','Mechanical Props Fluids','Thermal Props Matter','Kinetic Theory','Thermodynamics','Oscillations','Waves','Electric Charges & Fields','Electrostatic Potential','Current Electricity','Moving Charges & Mag','Magnetism & Matter','EM Induction','Alternating Current','EM Waves','Ray Optics','Wave Optics','Dual Nature','Atoms','Nuclei']},
+chemistry:{name:'Chemistry',color:'#4ECDC4',books:['Module','RACE','NCR','Extra Edge'],
+chapters:['Basic Concepts','Structure of Atom','Redox Reactions','Solutions','Thermodynamics','Chemical Equilibrium','Ionic Equilibrium','Electrochemistry','Chemical Kinetics','Periodic Table','Chemical Bonding','IUPAC Nomenclature','Isomerism','GOC','Hydrocarbons','Haloalkanes & Haloarenes','Alcohols Ethers Phenols','Aldehydes Ketones Carboxylic Acids','Amines','Biomolecules','Purification & Analysis','Coordination Compounds','p-Block Elements','d & f Block Elements']},
+botany:{name:'Botany',color:'#45B7D1',books:['Module','RACE','NCR','Extra Edge','MTG'],
+chapters:['The Living World','Biological Classification','Plant Kingdom','Morphology Flowering Plants','Anatomy Flowering Plants','Cell - Unit of Life','Cell Cycle & Division','Photosynthesis','Respiration in Plants','Plant Growth & Development','Sexual Reproduction Plants','Biotech Principles','Biotech Applications']},
+zoology:{name:'Zoology',color:'#96CEB4',books:['Module','RACE','NCR','Extra Edge','MTG'],
+chapters:['Structural Org Animals','Animal Kingdom','Breathing & Gas Exchange','Body Fluids & Circulation','Excretory Products','Locomotion & Movement','Neural Control','Chemical Coordination','Human Reproduction','Reproductive Health','Human Health & Diseases','Molecular Basis Inheritance','Principles of Inheritance','Organisms & Population','Ecosystem','Evolution']}
+};
+
+const TESTS=[
+{id:1,date:'2026-07-19',name:'NEET-1',type:'Part Test'},{id:2,date:'2026-08-02',name:'NEET-2',type:'Part Test'},
+{id:3,date:'2026-08-16',name:'Rank Booster-1',type:'RBT'},{id:4,date:'2026-08-30',name:'NEET-3',type:'Part Test'},
+{id:5,date:'2026-09-13',name:'NEET-4',type:'Part Test'},{id:6,date:'2026-09-27',name:'Rank Booster-2',type:'RBT'},
+{id:7,date:'2026-10-04',name:'AITS-1',type:'AITS'},{id:8,date:'2026-10-18',name:'NEET-5',type:'Part Test'},
+{id:9,date:'2026-11-01',name:'AITS-2',type:'AITS'},{id:10,date:'2026-11-22',name:'NEET-6',type:'Part Test'},
+{id:11,date:'2026-12-06',name:'Rank Booster-3',type:'RBT'},{id:12,date:'2026-12-13',name:'AITS-3',type:'AITS'},
+{id:13,date:'2026-12-27',name:'NEET-7',type:'Part Test'},{id:14,date:'2027-01-10',name:'NEET-8',type:'Part Test'},
+{id:15,date:'2027-01-17',name:'AITS-4',type:'AITS'},{id:16,date:'2027-01-31',name:'Rank Booster-4',type:'RBT'},
+{id:17,date:'2027-02-14',name:'NEET-9',type:'Part Test'},{id:18,date:'2027-02-21',name:'AITS-5',type:'AITS'},
+{id:19,date:'2027-02-28',name:'NEET-10',type:'Part Test'},{id:20,date:'2027-03-07',name:'Rank Booster-5',type:'RBT'},
+{id:21,date:'2027-03-14',name:'AITS-6',type:'AITS'},{id:22,date:'2027-03-21',name:'AITS-7',type:'AITS'},
+{id:23,date:'2027-03-28',name:'AITS-8',type:'AITS'},{id:24,date:'2027-04-04',name:'AITS-9',type:'Full Test'},
+{id:25,date:'2027-04-11',name:'AITS-10',type:'Full Test'},{id:26,date:'2027-04-14',name:'AITS-11',type:'Full Test'},
+{id:27,date:'2027-04-18',name:'AITS-12',type:'Full Test'},{id:28,date:'2027-04-21',name:'AITS-13',type:'Full Test'},
+{id:29,date:'2027-04-25',name:'AITS-14',type:'Full Test'},{id:30,date:'2027-04-28',name:'AITS-15',type:'Full Test'}
+];
+
+const THOUGHTS=["The expert in anything was once a beginner.","Discipline is choosing between what you want now and what you want most.","Small daily improvements over time lead to stunning results.","Don't watch the clock; do what it does. Keep going.","The pain you feel today will be the strength you feel tomorrow.","Success is the sum of small efforts repeated day in and day out.","You don't have to be great to start, but you have to start to be great.","It always seems impossible until it's done.","Push yourself, because no one else is going to do it for you.","Great things never come from comfort zones.","Hard work beats talent when talent doesn't work hard.","Fall seven times, stand up eight.","Grind now, shine later.","Consistency is what transforms average into excellence.","A river cuts through rock not because of its power, but its persistence.","Your competition is not other people. It's your procrastination.","Physics is not about memorizing formulas. It's about understanding the universe.","Chemistry is the melodies you can play on vibrating strings of atoms.","Believe you can and you're halfway there.","An investment in knowledge pays the best interest."];
+
+// OS-style color palettes — each has bg tones AND accent
+const THEMES=[
+  {accent:'#7C6CFF',rgb:'124,108,255',name:'Aurora'},
+  {accent:'#00E5B8',rgb:'0,229,184',name:'Matrix'},
+  {accent:'#FF6B8A',rgb:'255,107,138',name:'Neon Rose'},
+  {accent:'#F5C842',rgb:'245,200,66',name:'Solar'},
+  {accent:'#4FC3F7',rgb:'79,195,247',name:'Arctic'},
+  {accent:'#FF8C42',rgb:'255,140,66',name:'Ember'},
+  {accent:'#A8FF78',rgb:'168,255,120',name:'Phosphor'},
+  {accent:'#E040FB',rgb:'224,64,251',name:'Ultraviolet'},
+];
+
+const SHOP_ITEMS=[
+  {id:'title_warrior',name:'Title: NEET Warrior',desc:'Show your warrior spirit',price:500,icon:'fa-shield-halved',iconBg:'linear-gradient(135deg,#FF6B6B,#EE5A24)'},
+  {id:'title_scholar',name:'Title: Top Scholar',desc:'For the academically elite',price:800,icon:'fa-graduation-cap',iconBg:'linear-gradient(135deg,#4ECDC4,#2C9E8F)'},
+  {id:'title_legend',name:'Title: Legend',desc:'You\'ve earned this',price:1500,icon:'fa-crown',iconBg:'linear-gradient(135deg,#F9CA24,#F0932B)'},
+  {id:'badge_streak7',name:'Badge: 7-Day Streak',desc:'Prove your consistency',price:600,icon:'fa-fire',iconBg:'linear-gradient(135deg,#FF6348,#FF4757)'},
+  {id:'badge_100h',name:'Badge: 100 Hour Club',desc:'Century of focus achieved',price:1000,icon:'fa-medal',iconBg:'linear-gradient(135deg,#E8A838,#D4880F)'},
+  {id:'theme_all',name:'All OS Themes',desc:'Unlock all 8 color cycles',price:1200,icon:'fa-palette',iconBg:'linear-gradient(135deg,#7C6CFF,#E040FB)'},
+];
+
+const APPS=[
+  {id:'view-timer',name:'Timer',icon:'fa-stopwatch',bg:'linear-gradient(135deg,#7C6CFF,#4B3DB8)'},
+  {id:'view-calendar',name:'Calendar',icon:'fa-calendar-days',bg:'linear-gradient(135deg,#4FC3F7,#0288D1)'},
+  {id:'view-books',name:'Books',icon:'fa-book-open',bg:'linear-gradient(135deg,#00E5B8,#009688)'},
+  {id:'view-classes',name:'Classes',icon:'fa-clipboard-check',bg:'linear-gradient(135deg,#FF8C42,#E65100)'},
+  {id:'view-tests',name:'Tests',icon:'fa-bullseye',bg:'linear-gradient(135deg,#FF6B8A,#C2185B)'},
+  {id:'view-stats',name:'Stats',icon:'fa-chart-line',bg:'linear-gradient(135deg,#A8FF78,#4CAF50)'},
+  {id:'view-backlogs',name:'Backlogs',icon:'fa-list-check',bg:'linear-gradient(135deg,#F5C842,#F57F17)'},
+  {id:'view-weak',name:'Weak Areas',icon:'fa-triangle-exclamation',bg:'linear-gradient(135deg,#E040FB,#7B1FA2)'}
+];
+const SUBJ_COLORS={Physics:'#FF6B6B',Chemistry:'#4ECDC4',Botany:'#45B7D1',Zoology:'#96CEB4'};
+
+/* ══ STATE ═════════════════════════════════════════ */
+let data=loadData();
+let currentView='view-home';
+let calMonth,calYear;
+let currentTestForScore=null;
+let bookSubject='physics';
+let classChartInstance=null,testChartInstance=null,weekChartInstance=null,subjChartInstance=null,calChartInstance=null;
+
+function getDefaultData(){return{xp:0,streak:0,lastStudyDate:null,sessions:[],classDone:{},bookProgress:{},testScores:{},backlogs:[],weakTopics:[],purchased:[],timerSettings:{study:90,break:15,longBreak:30,sessionsBeforeLong:4},dailyLogins:[],themeIdx:0,lastDate:''};}
+function loadData(){try{const d=JSON.parse(localStorage.getItem('neetOS_v2'));return d&&d.xp!==undefined?d:getDefaultData();}catch(e){return getDefaultData();}}
+function saveData(){localStorage.setItem('neetOS_v2',JSON.stringify(data));}
+
+/* ══ THEME ENGINE ══════════════════════════════════ */
+let themeIdx=data.themeIdx||0;
+let themeTransitionTimer=null;
+
+function applyTheme(idx,announce){
+  const t=THEMES[idx%THEMES.length];
+  const r=document.documentElement.style;
+  r.setProperty('--accent',t.accent);
+  r.setProperty('--accent-rgb',t.rgb);
+  // update wallpaper gradient
+  document.querySelector('#wallpaper::before');
+  if(announce) showToast('🎨 Theme: '+t.name);
+}
+
+applyTheme(themeIdx);
+
+// Cycle every 30 seconds
+setInterval(()=>{
+  themeIdx=(themeIdx+1)%THEMES.length;
+  applyTheme(themeIdx,true);
+  data.themeIdx=themeIdx;
+  saveData();
+},30000);
+
+/* ══ WALLPAPER PARTICLE SYSTEM ═════════════════════ */
+(function initWallpaper(){
+  const canvas=document.getElementById('wallpaperCanvas');
+  const ctx=canvas.getContext('2d');
+  let W,H,particles=[];
+  
+  function resize(){
+    W=canvas.width=window.innerWidth;
+    H=canvas.height=window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize',resize);
+
+  function makeParticle(){
+    return{
+      x:Math.random()*W,y:Math.random()*H,
+      vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,
+      r:Math.random()*1.5+.5,
+      life:Math.random()*300+200
+    };
+  }
+  for(let i=0;i<80;i++) particles.push(makeParticle());
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const accent=getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim();
+    const [r,g,b]=accent.split(',').map(Number);
+    particles.forEach((p,i)=>{
+      p.x+=p.vx; p.y+=p.vy; p.life--;
+      if(p.life<=0||p.x<0||p.x>W||p.y<0||p.y>H) particles[i]=makeParticle();
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${r},${g},${b},0.5)`;
+      ctx.fill();
+    });
+    // draw faint connecting lines
+    for(let i=0;i<particles.length;i++){
+      for(let j=i+1;j<particles.length;j++){
+        const dx=particles[i].x-particles[j].x,dy=particles[i].y-particles[j].y;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+        if(dist<120){
+          ctx.beginPath();
+          ctx.strokeStyle=`rgba(${r},${g},${b},${(1-dist/120)*0.15})`;
+          ctx.lineWidth=.5;
+          ctx.moveTo(particles[i].x,particles[i].y);
+          ctx.lineTo(particles[j].x,particles[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ══ NAVIGATION ════════════════════════════════════ */
+const viewRenderMap={
+  'view-calendar':renderCalendar,
+  'view-books':renderBooks,
+  'view-classes':renderClasses,
+  'view-tests':renderTests,
+  'view-stats':renderStats,
+  'view-backlogs':renderBacklogs,
+  'view-weak':renderWeak,
+  'view-shop':renderShop
+};
+
+function switchView(viewId, tbBtn, navId){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+  currentView=viewId;
+
+  // Taskbar highlight
+  document.querySelectorAll('.tb-app').forEach(b=>b.classList.remove('active'));
+  if(tbBtn) tbBtn.classList.add('active');
+  else {
+    const tb=document.querySelector(`.tb-app[data-view="${viewId}"]`);
+    if(tb) tb.classList.add('active');
+  }
+
+  // Sidebar highlight
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(navId) document.getElementById(navId).classList.add('active');
+  else {
+    const navMapping={'view-home':'nav-home','view-timer':'nav-timer','view-calendar':'nav-calendar','view-books':'nav-books','view-classes':'nav-classes','view-tests':'nav-tests','view-stats':'nav-stats','view-backlogs':'nav-backlogs','view-weak':'nav-weak','view-shop':'nav-shop'};
+    const navEl=document.getElementById(navMapping[viewId]);
+    if(navEl) navEl.classList.add('active');
+  }
+
+  if(viewRenderMap[viewId]) viewRenderMap[viewId]();
+}
+
+/* ══ CLOCK ════════════════════════════════════════ */
+function updateClock(){
+  const n=new Date();
+  const h=n.getHours().toString().padStart(2,'0');
+  const m=n.getMinutes().toString().padStart(2,'0');
+  document.getElementById('tb-time').textContent=h+':'+m;
+}
+updateClock(); setInterval(updateClock,10000);
+
+/* ══ TOAST ════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.innerHTML=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+/* ══ XP SYSTEM ════════════════════════════════════ */
+function getLevel(xp){return Math.floor(Math.sqrt(xp/50))+1;}
+function xpForLevel(l){return(l-1)*(l-1)*50;}
+function xpProgress(xp){const l=getLevel(xp);const cur=xpForLevel(l),nxt=xpForLevel(l+1);return{current:xp-cur,needed:nxt-cur,pct:Math.min(100,((xp-cur)/(nxt-cur))*100)};}
+function addXP(amount){data.xp+=amount;saveData();updateXPDisplay();showToast(`<span class="xp-gain">+${amount} XP</span>`);}
+function updateXPDisplay(){
+  const p=xpProgress(data.xp);
+  const lvl='Level '+getLevel(data.xp);
+  const txt=p.current+'/'+p.needed+' XP';
+  document.getElementById('sxp-level').textContent=lvl;
+  document.getElementById('sxp-text').textContent=txt;
+  document.getElementById('sxp-fill').style.width=p.pct+'%';
+  document.getElementById('sxp-streak').textContent=data.streak+' day streak';
+  if(document.getElementById('shopXp')) document.getElementById('shopXp').textContent=data.xp+' XP';
+}
+
+/* ══ GREETING ══════════════════════════════════════ */
+function updateGreeting(){
+  const h=new Date().getHours();
+  let g='Good Evening';
+  if(h<12) g='Good Morning'; else if(h<17) g='Good Afternoon';
+  document.getElementById('greeting').textContent=g;
+  const subs=["Let's crush it today","One day closer to NEET","Your future self will thank you","Stay consistent, stay unstoppable","Build the habit, the results follow","Focus on progress, not perfection"];
+  document.getElementById('greetingSub').textContent=subs[Math.floor(Date.now()/86400000)%subs.length];
+  document.getElementById('thoughtCard').textContent='"'+THOUGHTS[Math.floor(Date.now()/86400000)%THOUGHTS.length]+'"';
+}
+
+/* ══ DAILY LOGIN ════════════════════════════════════ */
+function checkDailyLogin(){
+  const today=new Date().toISOString().split('T')[0];
+  if(!data.dailyLogins.includes(today)){data.dailyLogins.push(today);addXP(20);showToast(`<span class="xp-gain">+20 XP</span> Daily login bonus!`);}
+  const yesterday=new Date(Date.now()-86400000).toISOString().split('T')[0];
+  if(data.lastStudyDate&&data.lastStudyDate!==yesterday&&data.lastStudyDate!==today){data.streak=0;}
+  saveData();
+}
+
+/* ══ HOME STATS ════════════════════════════════════ */
+function updateHomeStats(){
+  const today=new Date().toISOString().split('T')[0];
+  const todayMin=data.sessions.filter(s=>s.date===today&&s.type==='study').reduce((a,s)=>a+s.duration,0);
+  document.getElementById('qs-today').textContent=(todayMin/60).toFixed(1)+'h';
+  document.getElementById('qs-streak').textContent=data.streak;
+  const totalMin=data.sessions.filter(s=>s.type==='study').reduce((a,s)=>a+s.duration,0);
+  document.getElementById('qs-total').textContent=(totalMin/60).toFixed(1)+'h';
+  updateXPDisplay();
+}
+
+/* ══ APP GRID ══════════════════════════════════════ */
+function renderAppGrid(){
+  const g=document.getElementById('appGrid');
+  g.innerHTML='';
+  APPS.forEach(app=>{
+    let badge='';
+    if(app.id==='view-backlogs'&&data.backlogs.length) badge=`<div class="app-tile-badge">${data.backlogs.length}</div>`;
+    if(app.id==='view-weak'&&data.weakTopics.length) badge=`<div class="app-tile-badge">${data.weakTopics.length}</div>`;
+    g.innerHTML+=`<div class="app-tile" style="background:${app.bg}" onclick="switchView('${app.id}')"><i class="fas ${app.icon}"></i><div class="app-tile-name">${app.name}</div>${badge}</div>`;
+  });
+  // update taskbar badges
+  const bb=document.getElementById('tb-backlogs');
+  const bw=document.getElementById('tb-weak');
+  bb.innerHTML=bb.innerHTML.replace(/<span class="tb-badge">.*?<\/span>/g,'');
+  bw.innerHTML=bw.innerHTML.replace(/<span class="tb-badge">.*?<\/span>/g,'');
+  if(data.backlogs.length) bb.innerHTML+=`<span class="tb-badge">${data.backlogs.length}</span>`;
+  if(data.weakTopics.length) bw.innerHTML+=`<span class="tb-badge">${data.weakTopics.length}</span>`;
+  // sidebar badges
+  ['nav-backlogs','nav-weak'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.querySelectorAll('.nav-badge').forEach(b=>b.remove());
+  });
+  if(data.backlogs.length) document.getElementById('nav-backlogs').innerHTML+=`<span class="nav-badge">${data.backlogs.length}</span>`;
+  if(data.weakTopics.length) document.getElementById('nav-weak').innerHTML+=`<span class="nav-badge">${data.weakTopics.length}</span>`;
+}
+
+/* ══ TIMER ═════════════════════════════════════════ */
+const CIRCUMFERENCE=2*Math.PI*90;
+document.getElementById('timerRing').style.strokeDasharray=CIRCUMFERENCE;
+let timerState={running:false,mode:'study',secondsLeft:0,totalSeconds:0,sessionCount:0,currentSessionXp:0,interval:null};
+
+function initTimer(){
+  const s=data.timerSettings;
+  timerState.secondsLeft=s.study*60; timerState.totalSeconds=s.study*60;
+  timerState.mode='study'; timerState.sessionCount=0; timerState.currentSessionXp=0;
+  updateTimerDisplay();
+}
+
+function updateTimerDisplay(){
+  const m=Math.floor(timerState.secondsLeft/60).toString().padStart(2,'0');
+  const s=(timerState.secondsLeft%60).toString().padStart(2,'0');
+  document.getElementById('timerDisplay').textContent=m+':'+s;
+  document.getElementById('timerLabel').textContent=timerState.mode==='study'?'STUDY':'BREAK';
+  document.getElementById('timerSession').textContent='Session '+(timerState.sessionCount+1);
+  document.getElementById('timerXp').textContent='+'+timerState.currentSessionXp+' XP earned';
+  const pct=timerState.totalSeconds>0?(1-timerState.secondsLeft/timerState.totalSeconds):0;
+  document.getElementById('timerRing').style.strokeDashoffset=CIRCUMFERENCE*(1-pct);
+  document.getElementById('timerRing').style.stroke=timerState.mode==='study'?'var(--accent)':'#00E5B8';
+}
+
+function toggleTimer(){if(timerState.running)pauseTimer();else startTimer();}
+function startTimer(){timerState.running=true;document.getElementById('playIcon').className='fas fa-pause';timerState.interval=setInterval(timerTick,1000);}
+function pauseTimer(){timerState.running=false;clearInterval(timerState.interval);document.getElementById('playIcon').className='fas fa-play';}
+function resetTimer(){pauseTimer();initTimer();}
+function skipTimer(){pauseTimer();logSession();advanceSession();}
+function timerTick(){timerState.secondsLeft--;if(timerState.mode==='study')timerState.currentSessionXp+=2;if(timerState.secondsLeft<=0){pauseTimer();logSession();advanceSession();}updateTimerDisplay();}
+function logSession(){
+  const dur=timerState.totalSeconds-timerState.secondsLeft;
+  if(dur<10)return;
+  const now=new Date();const dateStr=now.toISOString().split('T')[0];
+  data.sessions.push({date:dateStr,duration:Math.round(dur/60),type:timerState.mode,timestamp:now.getTime()});
+  if(timerState.mode==='study'){
+    if(data.lastStudyDate!==dateStr){
+      if(data.lastStudyDate){const last=new Date(data.lastStudyDate);const diff=Math.floor((now-last)/86400000);if(diff===1)data.streak++;else if(diff>1)data.streak=1;}
+      else{data.streak=1;}
+      data.lastStudyDate=dateStr;
+    }
+    addXP(timerState.currentSessionXp);timerState.currentSessionXp=0;
+  }
+  saveData();updateHomeStats();
+}
+function advanceSession(){
+  if(timerState.mode==='study'){
+    timerState.mode='break';
+    const isLong=timerState.sessionCount>0&&(timerState.sessionCount+1)%data.timerSettings.sessionsBeforeLong===0;
+    timerState.secondsLeft=(isLong?data.timerSettings.longBreak:data.timerSettings.break)*60;
+    timerState.totalSeconds=timerState.secondsLeft;
+  } else {
+    timerState.mode='study';timerState.sessionCount++;
+    timerState.secondsLeft=data.timerSettings.study*60;timerState.totalSeconds=timerState.secondsLeft;
+  }
+  updateTimerDisplay();
+}
+function updateSettings(){
+  data.timerSettings.study=parseInt(document.getElementById('setStudy').value)||90;
+  data.timerSettings.break=parseInt(document.getElementById('setBreak').value)||15;
+  data.timerSettings.longBreak=parseInt(document.getElementById('setLong').value)||30;
+  data.timerSettings.sessionsBeforeLong=parseInt(document.getElementById('setSessions').value)||4;
+  saveData();if(!timerState.running)initTimer();
+}
+
+/* ══ LOFI ═══════════════════════════════════════════ */
+const lofiAudio=new Audio();lofiAudio.crossOrigin='anonymous';lofiAudio.volume=0.4;
+const LOFI_STREAMS=[{name:'Lofi Radio',url:'https://play.streamafrica.net/lofiradio'},{name:'Chillhop',url:'https://streams.ilovemusic.de/iloveradio17.mp3'}];
+let lofiIdx=0,lofiPlaying=false;
+document.getElementById('volSlider').addEventListener('input',e=>{lofiAudio.volume=e.target.value/100;});
+function toggleLofi(){if(lofiPlaying){lofiAudio.pause();lofiPlaying=false;document.getElementById('lofiIcon').className='fas fa-play';document.querySelectorAll('.lofi-bar').forEach(b=>b.classList.add('paused'));}else{playLofi();}}
+function playLofi(){lofiAudio.src=LOFI_STREAMS[lofiIdx].url;document.getElementById('lofiName').textContent=LOFI_STREAMS[lofiIdx].name;lofiAudio.play().then(()=>{lofiPlaying=true;document.getElementById('lofiIcon').className='fas fa-pause';document.querySelectorAll('.lofi-bar').forEach(b=>b.classList.remove('paused'));}).catch(()=>{lofiIdx=(lofiIdx+1)%LOFI_STREAMS.length;if(lofiIdx!==0)playLofi();else{document.getElementById('lofiName').textContent='Stream unavailable';showToast('Lofi stream unavailable');}});}
+lofiAudio.addEventListener('error',()=>{if(lofiPlaying){lofiPlaying=false;document.getElementById('lofiIcon').className='fas fa-play';document.querySelectorAll('.lofi-bar').forEach(b=>b.classList.add('paused'));}});
+function initLofiVis(){const v=document.getElementById('lofiVis');for(let i=0;i<10;i++){const b=document.createElement('div');b.className='lofi-bar paused';v.appendChild(b);}}
+
+/* ══ CALENDAR ══════════════════════════════════════ */
+function renderCalendar(){
+  const now=new Date();
+  if(calMonth===undefined){calMonth=now.getMonth();calYear=now.getFullYear();}
+  const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('calTitle').textContent=months[calMonth]+' '+calYear;
+  const grid=document.getElementById('calGrid');grid.innerHTML='';
+  ['Su','Mo','Tu','We','Th','Fr','Sa'].forEach(d=>{grid.innerHTML+=`<div class="cal-dn">${d}</div>`;});
+  const firstDay=new Date(calYear,calMonth,1).getDay();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const prevDays=new Date(calYear,calMonth,0).getDate();
+  const todayStr=now.toISOString().split('T')[0];
+  const testDates=TESTS.map(t=>t.date);
+  for(let i=firstDay-1;i>=0;i--) grid.innerHTML+=`<div class="cal-day other-month">${prevDays-i}</div>`;
+  const studyByDate={};
+  data.sessions.filter(s=>s.type==='study').forEach(s=>{studyByDate[s.date]=(studyByDate[s.date]||0)+s.duration;});
+  for(let d=1;d<=daysInMonth;d++){
+    const dateStr=calYear+'-'+String(calMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const isToday=dateStr===todayStr;
+    const hours=studyByDate[dateStr]||0;
+    const cls=['cal-day'];
+    if(isToday)cls.push('today');
+    if(hours>0)cls.push('has-study');
+    if(testDates.includes(dateStr))cls.push('has-test');
+    grid.innerHTML+=`<div class="${cls.join(' ')}" onclick="showDayDetail('${dateStr}')">${d}${hours>0?`<div class="cal-popup">${(hours/60).toFixed(1)}h studied</div>`:''}</div>`;
+  }
+  const remaining=42-firstDay-daysInMonth;
+  for(let i=1;i<=remaining;i++) grid.innerHTML+=`<div class="cal-day other-month">${i}</div>`;
+  renderCalChart();
+}
+function calNav(dir){calMonth+=dir;if(calMonth>11){calMonth=0;calYear++;}else if(calMonth<0){calMonth=11;calYear--;}renderCalendar();}
+function showDayDetail(dateStr){const hours=data.sessions.filter(s=>s.date===dateStr&&s.type==='study').reduce((a,s)=>a+s.duration,0);const test=TESTS.find(t=>t.date===dateStr);let msg=`${dateStr}: ${(hours/60).toFixed(1)}h studied`;if(test)msg+=` | ${test.name}`;showToast(msg);}
+function renderCalChart(){
+  const ctx=document.getElementById('calChart');
+  if(calChartInstance)calChartInstance.destroy();
+  const daysInMonth=new Date(calYear,calMonth+1,0).getDate();
+  const labels=[],values=[];
+  for(let d=1;d<=daysInMonth;d++){
+    labels.push(d);
+    const ds=calYear+'-'+String(calMonth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    values.push(parseFloat(((data.sessions.filter(s=>s.date===ds&&s.type==='study').reduce((a,s)=>a+s.duration,0))/60).toFixed(1))||0);
+  }
+  calChartInstance=new Chart(ctx,{type:'bar',data:{labels,datasets:[{data:values,backgroundColor:'rgba(var(--accent-rgb),0.5)',borderRadius:4,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9,family:'Inter'},color:'rgba(255,255,255,0.3)',maxTicksLimit:10}},y:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{font:{size:9,family:'Inter'},color:'rgba(255,255,255,0.3)',callback:v=>v+'h'}}}}});
+}
+
+/* ══ BOOKS ══════════════════════════════════════════ */
+function renderBooks(){
+  const tabs=document.getElementById('bookTabs');tabs.innerHTML='';
+  Object.keys(SUBJECTS).forEach(key=>{
+    const s=SUBJECTS[key];const active=key===bookSubject?'active':'';
+    tabs.innerHTML+=`<div class="subj-tab ${active}" onclick="bookSubject='${key}';renderBooks()">${s.name}</div>`;
+  });
+  const content=document.getElementById('bookContent');content.innerHTML='';
+  const subj=SUBJECTS[bookSubject];
+  subj.books.forEach((book,bi)=>{
+    const slug=book.toLowerCase().replace(/\s+/g,'');
+    let done=0;subj.chapters.forEach((_,ci)=>{if(data.bookProgress[bookSubject+'_'+slug+'_'+ci])done++;});
+    const total=subj.chapters.length;const pct=total>0?Math.round(done/total*100):0;
+    let chapHtml='';
+    subj.chapters.forEach((ch,ci)=>{
+      const key=bookSubject+'_'+slug+'_'+ci;const isDone=data.bookProgress[key];
+      chapHtml+=`<div class="ch-item"><div class="ch-check ${isDone?'done':''}" onclick="toggleBookChapter('${key}',this)"></div><span style="font-size:12px;color:${isDone?'var(--dim)':'var(--text)'};${isDone?'text-decoration:line-through;opacity:.5':''}">${ch}</span></div>`;
+    });
+    content.innerHTML+=`<div class="card book-card"><div class="book-header" onclick="this.nextElementSibling.classList.toggle('open')"><div class="book-left"><i class="fas fa-book"></i><div><div class="book-name">${book}</div><div class="book-prog-text">${done}/${total} chapters • ${pct}%</div><div class="book-prog-bar"><div class="book-prog-fill" style="width:${pct}%"></div></div></div></div><i class="fas fa-chevron-down" style="color:var(--dim);font-size:11px"></i></div><div class="book-chapters">${chapHtml}</div></div>`;
+  });
+}
+function toggleBookChapter(key,el){
+  if(data.bookProgress[key]){delete data.bookProgress[key];el.classList.remove('done');el.nextElementSibling.style.color='var(--text)';el.nextElementSibling.style.textDecoration='none';el.nextElementSibling.style.opacity='1';}
+  else{data.bookProgress[key]=true;el.classList.add('done');el.nextElementSibling.style.color='var(--dim)';el.nextElementSibling.style.textDecoration='line-through';el.nextElementSibling.style.opacity='.5';addXP(30);}
+  saveData();renderBooks();
+}
+
+/* ══ CLASSES ════════════════════════════════════════ */
+function renderClasses(){
+  const content=document.getElementById('classContent');content.innerHTML='';
+  const subjects=['physics','chemistry','botany','zoology'];
+  const doneCounts={};subjects.forEach(s=>{doneCounts[s]=0;SUBJECTS[s].chapters.forEach((_,i)=>{if(data.classDone[s+'_'+i])doneCounts[s]++;});});
+  if(classChartInstance)classChartInstance.destroy();
+  const ctx=document.getElementById('classChart');
+  classChartInstance=new Chart(ctx,{type:'doughnut',data:{labels:subjects.map(s=>SUBJECTS[s].name),datasets:[{data:subjects.map(s=>doneCounts[s]),backgroundColor:subjects.map(s=>SUBJ_COLORS[SUBJECTS[s].name]),borderWidth:0,hoverOffset:8}]},options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{position:'bottom',labels:{color:'rgba(255,255,255,0.6)',font:{size:11,family:'Inter'},padding:12,usePointStyle:true,pointStyleWidth:8}}}}});
+  subjects.forEach(key=>{
+    const s=SUBJECTS[key];const done=doneCounts[key];const total=s.chapters.length;
+    let html=`<div class="card class-subj-card"><div class="class-subj-header"><div class="class-dot" style="background:${SUBJ_COLORS[s.name]}"></div><div class="class-subj-name">${s.name} (${done}/${total})</div></div>`;
+    s.chapters.forEach((ch,i)=>{
+      const ck=key+'_'+i;const isDone=data.classDone[ck];
+      html+=`<div class="class-ch-item"><div class="class-check ${isDone?'done':''}" onclick="toggleClass('${ck}',this)"></div><span style="font-size:12px;color:${isDone?'var(--dim)':'var(--text)'};${isDone?'text-decoration:line-through;opacity:.5':''}">${ch}</span></div>`;
+    });
+    html+='</div>';content.innerHTML+=html;
+  });
+}
+function toggleClass(key,el){
+  if(data.classDone[key]){delete data.classDone[key];el.classList.remove('done');el.nextElementSibling.style.cssText='color:var(--text);text-decoration:none;opacity:1';}
+  else{data.classDone[key]=true;el.classList.add('done');el.nextElementSibling.style.cssText='color:var(--dim);text-decoration:line-through;opacity:.5';addXP(50);}
+  saveData();renderClasses();
+}
+
+/* ══ TESTS ══════════════════════════════════════════ */
+function renderTests(){
+  const list=document.getElementById('testList');list.innerHTML='';
+  TESTS.forEach(t=>{
+    const d=new Date(t.date);const day=d.getDate();
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];const month=months[d.getMonth()];
+    const scored=data.testScores[t.id];
+    const typeColors={AITS:'#7C6CFF',RBT:'#00E5B8','Part Test':'#4FC3F7','Full Test':'#FF6B8A'};
+    list.innerHTML+=`<div class="test-row"><div class="test-date-badge"><div class="td">${day}</div><div class="tm">${month}</div></div><div class="test-info"><div class="test-name">${t.name}</div><div class="test-type-lbl" style="color:${typeColors[t.type]||'var(--dim)'}">${t.type}</div></div><button class="test-score-btn ${scored?'scored':''}" onclick="openScoreModal(${t.id})">${scored?(scored.phy+scored.chem+scored.bot+scored.zoo)+'/720':'+ Score'}</button></div>`;
+  });
+  renderTestChart();
+}
+function openScoreModal(id){
+  currentTestForScore=id;const t=TESTS.find(x=>x.id===id);
+  document.getElementById('modalTestName').textContent=t.name;
+  const s=data.testScores[id]||{};
+  document.getElementById('scorePhy').value=s.phy||'';document.getElementById('scoreChem').value=s.chem||'';
+  document.getElementById('scoreBot').value=s.bot||'';document.getElementById('scoreZoo').value=s.zoo||'';
+  document.getElementById('scoreModal').classList.add('show');
+}
+function closeModal(){document.getElementById('scoreModal').classList.remove('show');currentTestForScore=null;}
+function saveScore(){
+  if(!currentTestForScore)return;
+  const phy=parseInt(document.getElementById('scorePhy').value)||0,chem=parseInt(document.getElementById('scoreChem').value)||0;
+  const bot=parseInt(document.getElementById('scoreBot').value)||0,zoo=parseInt(document.getElementById('scoreZoo').value)||0;
+  data.testScores[currentTestForScore]={phy,chem,bot,zoo};saveData();closeModal();addXP(100);renderTests();
+}
+function renderTestChart(){
+  const ctx=document.getElementById('testChart');if(testChartInstance)testChartInstance.destroy();
+  const scored=TESTS.filter(t=>data.testScores[t.id]).map(t=>{const s=data.testScores[t.id];return{name:t.name,total:s.phy+s.chem+s.bot+s.zoo};});
+  if(!scored.length){ctx.parentElement.innerHTML='<div class="empty-state"><i class="fas fa-chart-line"></i>Take tests to see your performance trend</div>';return;}
+  testChartInstance=new Chart(ctx,{type:'line',data:{labels:scored.map(s=>s.name),datasets:[{data:scored.map(s=>s.total),borderColor:'var(--accent)',backgroundColor:'rgba(var(--accent-rgb),0.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'var(--accent)'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:9,family:'Inter'},color:'rgba(255,255,255,0.3)',maxRotation:45}},y:{min:0,max:720,grid:{color:'rgba(255,255,255,0.06)'},ticks:{font:{size:9,family:'Inter'},color:'rgba(255,255,255,0.3)'}}}}});
+}
+
+/* ══ STATS ══════════════════════════════════════════ */
+function renderStats(){
+  const studySessions=data.sessions.filter(s=>s.type==='study');
+  const totalMin=studySessions.reduce((a,s)=>a+s.duration,0);
+  document.getElementById('statTotalH').textContent=(totalMin/60).toFixed(1)+'h';
+  const byDate={};studySessions.forEach(s=>{byDate[s.date]=(byDate[s.date]||0)+s.duration;});
+  const days=Object.keys(byDate).length;
+  document.getElementById('statAvg').textContent=days>0?((totalMin/60)/days).toFixed(1)+'h':'0h';
+  const bestDay=Math.max(0,...Object.values(byDate));
+  document.getElementById('statBest').textContent=(bestDay/60).toFixed(1)+'h';
+  document.getElementById('statTests').textContent=Object.keys(data.testScores).length;
+  renderWeekChart(studySessions);renderSubjChart();
+}
+function renderWeekChart(sessions){
+  const ctx=document.getElementById('weekChart');if(weekChartInstance)weekChartInstance.destroy();
+  const days=[];const now=new Date();
+  for(let i=6;i>=0;i--){const d=new Date(now-i*86400000);const ds=d.toISOString().split('T')[0];const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];days.push({label:dn[d.getDay()],hours:parseFloat(((sessions.filter(s=>s.date===ds).reduce((a,s)=>a+s.duration,0))/60).toFixed(1))||0});}
+  weekChartInstance=new Chart(ctx,{type:'bar',data:{labels:days.map(d=>d.label),datasets:[{data:days.map(d=>d.hours),backgroundColor:days.map((_,i)=>i===6?'var(--accent)':'rgba(var(--accent-rgb),0.35)'),borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10,family:'Inter'},color:'rgba(255,255,255,0.4)'}},y:{grid:{color:'rgba(255,255,255,0.06)'},ticks:{font:{size:9,family:'Inter'},color:'rgba(255,255,255,0.3)',callback:v=>v+'h'}}}}});
+}
+function renderSubjChart(){
+  const ctx=document.getElementById('subjChart');if(subjChartInstance)subjChartInstance.destroy();
+  const subjects=['Physics','Chemistry','Botany','Zoology'];
+  subjChartInstance=new Chart(ctx,{type:'radar',data:{labels:subjects,datasets:[{data:subjects.map((_,i)=>{const key=Object.keys(SUBJECTS)[i];return SUBJECTS[key].chapters.filter((_,ci)=>data.classDone[key+'_'+ci]).length;}),backgroundColor:'rgba(var(--accent-rgb),0.12)',borderColor:'var(--accent)',pointBackgroundColor:'var(--accent)',pointRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{r:{grid:{color:'rgba(255,255,255,0.07)'},angleLines:{color:'rgba(255,255,255,0.07)'},pointLabels:{color:'rgba(255,255,255,0.6)',font:{size:11,family:'Inter'}},ticks:{display:false}}}}});
+}
+
+/* ══ BACKLOGS ═══════════════════════════════════════ */
+function renderBacklogs(){
+  const list=document.getElementById('backlogList');
+  if(!data.backlogs.length){list.innerHTML='<div class="empty-state"><i class="fas fa-check-circle"></i>No backlogs — keep it up!</div>';return;}
+  list.innerHTML='';
+  data.backlogs.forEach((bl,i)=>{
+    const color=SUBJ_COLORS[bl.subject]||'var(--accent)';
+    list.innerHTML+=`<div class="card bl-item"><span class="chip" style="background:${color}22;color:${color}">${bl.subject}</span><span style="flex:1;font-size:13px">${bl.text}</span><button class="del-btn" onclick="removeBacklog(${i})"><i class="fas fa-xmark"></i></button></div>`;
+  });
+}
+function addBacklog(){const subj=document.getElementById('blSubj').value;const text=document.getElementById('blText').value.trim();if(!text)return;data.backlogs.push({subject:subj,text,date:new Date().toISOString()});saveData();document.getElementById('blText').value='';renderBacklogs();renderAppGrid();showToast('Backlog added');}
+function removeBacklog(i){data.backlogs.splice(i,1);saveData();renderBacklogs();renderAppGrid();addXP(25);showToast('<span class="xp-gain">+25 XP</span> Backlog cleared!');}
+
+/* ══ WEAK TOPICS ════════════════════════════════════ */
+function renderWeak(){
+  const list=document.getElementById('weakList');
+  if(!data.weakTopics.length){list.innerHTML='<div class="empty-state"><i class="fas fa-star"></i>No weak topics — amazing!</div>';return;}
+  list.innerHTML='';
+  data.weakTopics.forEach((wk,i)=>{
+    const color=SUBJ_COLORS[wk.subject]||'var(--accent)';
+    list.innerHTML+=`<div class="card wk-item"><span class="chip" style="background:${color}22;color:${color}">${wk.subject}</span><span style="flex:1;font-size:13px">${wk.text}</span><button class="del-btn" onclick="removeWeak(${i})"><i class="fas fa-xmark"></i></button></div>`;
+  });
+}
+function addWeak(){const subj=document.getElementById('wkSubj').value;const text=document.getElementById('wkText').value.trim();if(!text)return;data.weakTopics.push({subject:subj,text,date:new Date().toISOString()});saveData();document.getElementById('wkText').value='';renderWeak();renderAppGrid();showToast('Weak topic noted');}
+function removeWeak(i){data.weakTopics.splice(i,1);saveData();renderWeak();renderAppGrid();addXP(50);showToast('<span class="xp-gain">+50 XP</span> Topic conquered!');}
+
+/* ══ SHOP ═══════════════════════════════════════════ */
+function renderShop(){
+  document.getElementById('shopXp').textContent=data.xp+' XP';
+  const list=document.getElementById('shopList');list.innerHTML='';
+  SHOP_ITEMS.forEach(item=>{
+    const owned=data.purchased.includes(item.id);
+    list.innerHTML+=`<div class="card shop-item ${owned?'owned':''}"><div class="shop-icon" style="background:${item.iconBg}"><i class="fas ${item.icon}"></i></div><div class="shop-info"><div class="shop-item-name">${item.name}</div><div class="shop-item-desc">${item.desc}</div></div>${owned?'<span style="font-size:10px;color:var(--dim)">Owned</span>':`<span class="shop-price">${item.price} XP</span><button class="shop-buy" onclick="buyItem('${item.id}',${item.price})" ${data.xp<item.price?'disabled':''}>Buy</button>`}</div>`;
+  });
+}
+function buyItem(id,price){if(data.xp<price||data.purchased.includes(id))return;data.xp-=price;data.purchased.push(id);saveData();updateXPDisplay();renderShop();showToast('Item purchased!');}
+
+/* ══ INIT ════════════════════════════════════════════ */
+function init(){
+  checkDailyLogin();updateGreeting();initTimer();initLofiVis();renderAppGrid();updateHomeStats();
+  document.getElementById('setStudy').value=data.timerSettings.study;
+  document.getElementById('setBreak').value=data.timerSettings.break;
+  document.getElementById('setLong').value=data.timerSettings.longBreak;
+  document.getElementById('setSessions').value=data.timerSettings.sessionsBeforeLong;
+  updateTimerDisplay();
+  setInterval(updateHomeStats,30000);
+}
+init();
+</script>
+</body>
+</html>

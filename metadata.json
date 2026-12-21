@@ -1,0 +1,6 @@
+{
+  "name": "Synapse — NEET 2027",
+  "description": "All-in-one NEET 2027 study workspace with background focus timer, live countdown notifications, syllabus trackers, test logs, analytics, and XP rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
