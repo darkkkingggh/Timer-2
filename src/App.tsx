@@ -359,7 +359,7 @@ function NeetPrepOsShell() {
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col relative z-10 min-h-screen">
         {/* Top Bar (Desktop 3-Zone Contract / Compact Mobile 52px Bar) */}
-        <header className="sticky top-0 z-30 h-[52px] lg:h-16 px-4 lg:px-8 border-b border-white/8 bg-[#08090F]/85 backdrop-blur-xl flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 pt-safe min-h-[52px] lg:h-16 px-4 lg:px-8 border-b border-white/8 bg-[#08090F]/85 backdrop-blur-xl flex items-center justify-between gap-3">
           {/* Left Zone */}
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -582,7 +582,7 @@ function NeetPrepOsShell() {
       {/* Mobile Bottom Thumb-Zone Navigation (< lg, 60px tall -> total sticky <= 13.3% of 844px) */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[60px] pb-safe bg-[#0A0B12]/92 backdrop-blur-xl border-t border-white/10 grid grid-cols-5 items-center"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[60px] pb-safe bg-[#0A0B12]/92 backdrop-blur-xl border-t border-white/10 grid grid-cols-5 items-stretch"
       >
         {(
           [

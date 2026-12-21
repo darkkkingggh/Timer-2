@@ -42,6 +42,160 @@ jobs:
           fi
           npx cap sync android
 
+      - name: Apply Synapse app icon and fullscreen system-bar handling
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow || true
+          python3 - <<'PY'
+          import os, glob
+          from PIL import Image, ImageDraw
+
+          res_dir = "android/app/src/main/res"
+          maskable_src = "public/pwa-maskable-512x512.png"
+          any_src = "public/pwa-512x512.png"
+          bg_color = (13, 16, 27, 255)  # #0D101B
+
+          img_mask = Image.open(maskable_src).convert("RGBA")
+          img_any = Image.open(any_src).convert("RGBA")
+
+          densities = {
+              "mipmap-mdpi": (48, 108),
+              "mipmap-hdpi": (72, 162),
+              "mipmap-xhdpi": (96, 216),
+              "mipmap-xxhdpi": (144, 324),
+              "mipmap-xxxhdpi": (192, 432),
+          }
+
+          for folder, (legacy_sz, fg_sz) in densities.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+
+              # Standard launcher icon (full Synapse squircle on transparent or rounded canvas)
+              legacy = img_any.resize((legacy_sz, legacy_sz), Image.Resampling.LANCZOS)
+              legacy.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+
+              # Round launcher icon (circle-masked full-bleed Synapse icon)
+              base_round = img_mask.resize((legacy_sz, legacy_sz), Image.Resampling.LANCZOS)
+              mask = Image.new("L", (legacy_sz, legacy_sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, legacy_sz - 1, legacy_sz - 1), fill=255)
+              round_icon = Image.new("RGBA", (legacy_sz, legacy_sz), (0, 0, 0, 0))
+              round_icon.paste(base_round, (0, 0), mask)
+              round_icon.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+              # Adaptive icon foreground (centered inside safe zone so no launcher clips the pulse wave)
+              fg_canvas = Image.new("RGBA", (fg_sz, fg_sz), (0, 0, 0, 0))
+              inner = int(round(fg_sz * 0.78))
+              scaled = img_mask.resize((inner, inner), Image.Resampling.LANCZOS)
+              offset = (fg_sz - inner) // 2
+              fg_canvas.paste(scaled, (offset, offset), scaled)
+              fg_canvas.save(os.path.join(out_dir, "ic_launcher_foreground.png"), "PNG")
+
+          # Force dark #0D101B background for adaptive icons
+          values_dir = os.path.join(res_dir, "values")
+          os.makedirs(values_dir, exist_ok=True)
+          with open(os.path.join(values_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0D101B</color>\n</resources>\n')
+
+          # Point adaptive icon XMLs directly to our Synapse foreground + dark background
+          anydpi_dir = os.path.join(res_dir, "mipmap-anydpi-v26")
+          os.makedirs(anydpi_dir, exist_ok=True)
+          adaptive_xml = (
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+              '    <background android:drawable="@color/ic_launcher_background"/>\n'
+              '    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>\n'
+              '</adaptive-icon>\n'
+          )
+          for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+              with open(os.path.join(anydpi_dir, name), "w", encoding="utf-8") as f:
+                  f.write(adaptive_xml)
+
+          # Patch styles.xml for dark obsidian window background + dark system bars
+          styles_path = os.path.join(values_dir, "styles.xml")
+          if os.path.exists(styles_path):
+              with open(styles_path, "r", encoding="utf-8") as f:
+                  s = f.read()
+              extra = (
+                  '        <item name="android:windowBackground">#08090F</item>\n'
+                  '        <item name="android:statusBarColor">#08090F</item>\n'
+                  '        <item name="android:navigationBarColor">#08090F</item>\n'
+              )
+              if "android:statusBarColor" not in s and "</style>" in s:
+                  s = s.replace("    </style>", extra + "    </style>", 1)
+                  with open(styles_path, "w", encoding="utf-8") as f:
+                      f.write(s)
+
+          # Patch MainActivity.java for sticky immersive fullscreen + safe system-bar / keyboard insets
+          java_files = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
+          if java_files:
+              ma_path = java_files[0]
+              pkg = "com.synapse.neet2027"
+              with open(ma_path, "r", encoding="utf-8") as f:
+                  for line in f:
+                      if line.strip().startswith("package "):
+                          pkg = line.strip().replace("package ", "").replace(";", "").strip()
+                          break
+              ma_code = f'''package {pkg};
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.View;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {{
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  getWindow().getDecorView().setBackgroundColor(Color.parseColor("#08090F"));
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+                  View root = findViewById(android.R.id.content);
+                  if (root != null) {{
+                      root.setBackgroundColor(Color.parseColor("#08090F"));
+                      ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {{
+                          Insets bars = insets.getInsets(
+                              WindowInsetsCompat.Type.systemBars()
+                              | WindowInsetsCompat.Type.displayCutout()
+                              | WindowInsetsCompat.Type.ime()
+                          );
+                          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                          return WindowInsetsCompat.CONSUMED;
+                      }});
+                  }}
+                  hideSystemBars();
+              }}
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {{
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {{
+                      hideSystemBars();
+                  }}
+              }}
+
+              private void hideSystemBars() {{
+                  WindowInsetsControllerCompat controller =
+                      WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                  if (controller != null) {{
+                      controller.setAppearanceLightStatusBars(false);
+                      controller.setAppearanceLightNavigationBars(false);
+                      controller.setSystemBarsBehavior(
+                          WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                      );
+                      controller.hide(WindowInsetsCompat.Type.systemBars());
+                  }}
+              }}
+          }}
+          '''
+              with open(ma_path, "w", encoding="utf-8") as f:
+                  f.write(ma_code)
+          print("Synapse icons & immersive fullscreen configured successfully")
+          PY
+
       - name: Build Debug APK
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
